@@ -28,7 +28,7 @@ const peers = PeerServer({ port: BROKER, path: "/", host: "127.0.0.1" });
 const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
 const person = async (name, { skew = 0, lag = 20, ...opt } = {}) => {
   const c = await b.newContext({ deviceScaleFactor: +process.env.SCALE || 1, viewport: { width: 1380, height: 860 }, acceptDownloads: true, ...opt });
-  await c.addInitScript((port) => { window.DUOLOGY_PEER = { host: "127.0.0.1", port, path: "/", config: { iceServers: [] } }; }, BROKER);
+  await c.addInitScript((port) => { window.HAVEN_BOX = ""; /* never the real mailbox */ window.DUOLOGY_PEER = { host: "127.0.0.1", port, path: "/", config: { iceServers: [] } }; }, BROKER);
   await c.addInitScript(([k, l]) => { window.LAG = l; const now = Date.now.bind(Date); Date.now = () => now() + k; }, [skew, lag]);
   await c.route(/youtube\.com\/iframe_api/, (r) => r.fulfill({ contentType: "text/javascript", body: FAKE }));
   const p = await c.newPage(); p.setDefaultTimeout(9000); p.on("pageerror", (e) => errs.push(name + ": " + (process.env.STACK ? e.stack : e.message))); p.on("console", (m) => /* a page that starts with a quote makes the editor say this before anyone has clicked in it; the cursor lands in the right place on the first click */ /error|warning/.test(m.type()) && !/TextSelection endpoint|ERR_INTERNET_DISCONNECTED/.test(m.text()) && errs.push(name + ": " + m.text()));

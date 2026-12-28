@@ -12,8 +12,8 @@ const moved = (u) => (/^https:\/\/scribehub\.netlify\.app/.test(u || "") ? __SIT
 export const site = () => (app || !/^http/.test(location.protocol) ? moved(S.site) || __SITE__ : location.origin + location.pathname.replace(/[^/]*$/, ""));
 export const setSite = (v) => { let u = ""; try { const x = new URL(/^https?:/.test(v) ? v : "https://" + v); if (x.protocol === "https:" || x.hostname === "localhost") u = x.origin + x.pathname.replace(/[^/]*$/, ""); } catch {} S.site = moved(u); save(); mail.on = false; look(); return u; };
 export const mail = { on: false, key: "", state: "", at: 0, tried: 0 };
-/* where the mailbox runs, such as "https://scribehaven-mailbox.somebody.workers.dev/". Empty: looked for next to the app itself */
-const BOX = window.HAVEN_BOX || "";
+/* where the mailbox runs. Empty: looked for next to the app itself */
+const BOX = window.HAVEN_BOX ?? "https://scribehaven-mailbox.scribehaven.workers.dev/";
 const PART = 1e6, MAXPIC = 12e6;
 const call = async (path, o) => { const r = await fetch(`${BOX || site()}box/${path}`, { ...o, signal: AbortSignal.timeout(30000) }); if (!r.ok) throw Object.assign(Error("mailbox " + r.status), { code: r.status }); return r; };
 let looking = null;
