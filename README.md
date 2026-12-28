@@ -44,7 +44,11 @@ npm test           two writers in two browsers, a phone, prompts, watching a vid
 
 ## Mailbox
 
-`server/worker.js` keeps changes for whoever isn't online and passes nudges on to a closed app. It runs on Cloudflare (Workers with static files and a D1 database; `server/wrangler.toml`). It makes its own tables and its own key for notifications. Everything is locked on the device with a key made from the invitation code (`src/seal.js`), so the server only holds text it can't read. Where there is no mailbox, the app works as before. `src/mailbox.js` is the app's side: it leaves changes a few seconds after typing, looks for new ones every 25 seconds (every 2 minutes while the two are connected directly), and packs many small changes into one copy. Photos up to 12 MB go through it, sound files don't.
+GitHub Pages only hands out files. `server/worker.js` is the small server next to it: it keeps changes for whoever isn't online and sends nudges to a closed app. It runs on Cloudflare (a Worker with a D1 database).
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/pinnagryph-sudo/scribehaven/tree/main/server)
+
+The button sets it up. Afterwards put its address into `BOX` in `src/mailbox.js` and push. It makes its own tables and its own key for notifications. Everything is locked on the device with a key made from the invitation code (`src/seal.js`), so the server only holds text it can't read. Where there is no mailbox, the app works without it: nudges then only show up while the app is open, also in the background. `src/mailbox.js` is the app's side: it leaves changes a few seconds after typing, looks for new ones every 25 seconds (every 2 minutes while the two are connected directly), and packs many small changes into one copy. Photos up to 12 MB go through it, sound files don't.
 
 ## Windows
 

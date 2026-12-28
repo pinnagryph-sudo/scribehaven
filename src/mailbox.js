@@ -12,10 +12,12 @@ const moved = (u) => (/^https:\/\/scribehub\.netlify\.app/.test(u || "") ? __SIT
 export const site = () => (app || !/^http/.test(location.protocol) ? moved(S.site) || __SITE__ : location.origin + location.pathname.replace(/[^/]*$/, ""));
 export const setSite = (v) => { let u = ""; try { const x = new URL(/^https?:/.test(v) ? v : "https://" + v); if (x.protocol === "https:" || x.hostname === "localhost") u = x.origin + x.pathname.replace(/[^/]*$/, ""); } catch {} S.site = moved(u); save(); mail.on = false; look(); return u; };
 export const mail = { on: false, key: "", state: "", at: 0, tried: 0 };
+/* where the mailbox runs, such as "https://scribehaven-mailbox.somebody.workers.dev/". Empty: looked for next to the app itself */
+const BOX = window.HAVEN_BOX || "";
 const PART = 1e6, MAXPIC = 12e6;
-const call = async (path, o) => { const r = await fetch(`${site()}box/${path}`, { ...o, signal: AbortSignal.timeout(30000) }); if (!r.ok) throw Object.assign(Error("mailbox " + r.status), { code: r.status }); return r; };
+const call = async (path, o) => { const r = await fetch(`${BOX || site()}box/${path}`, { ...o, signal: AbortSignal.timeout(30000) }); if (!r.ok) throw Object.assign(Error("mailbox " + r.status), { code: r.status }); return r; };
 let looking = null;
-export const look = () => (looking ||= (async () => { try { if (site()) { const r = await (await call("")).json(); mail.on = r.box === 1; mail.key = r.key; } } catch { mail.on = false; } looking = null; if (mail.on) { wake(); round(); ringMe(); } else keepRinging(); draw(); return mail.on; })());
+export const look = () => (looking ||= (async () => { try { if (BOX || site()) { const r = await (await call("")).json(); mail.on = r.box === 1; mail.key = r.key; } } catch { mail.on = false; } looking = null; if (mail.on) { wake(); round(); ringMe(); } else if (S.tune || S.bell) { /* left over from the way through ntfy.sh, which never worked */ delete S.tune; S.ring = false; S.bell = ""; save(); shareBell(); } draw(); return mail.on; })());
 
 /* per space: how far we've read (n), what the mailbox already has (sv), and whether we have something new (due) */
 const mark = (code) => ((S.box ||= {})[code] ||= { n: 0, sv: "", due: true, rows: 0 });
@@ -90,53 +92,42 @@ const wake = () => { clearInterval(beat); beat = setInterval(() => { if (Date.no
 document.addEventListener("visibilitychange", () => { if (!mail.on) { if (!document.hidden) look(); return; } if (document.hidden) { const m = sp && S.box?.[sp.code]; if (m?.due === true && !busy && info()?.open) { const s = sp; keysOf(s.code).then((k) => leave(s, k)).catch(() => {}); } } else round(); });
 addEventListener("online", () => (mail.on ? round() : look()));
 
-/* Nudges for a phone or computer that has the app closed. A web page may not send those itself, somebody in between has to. That is the mailbox where there is one, else ntfy.sh, a free service.
-   It only sees a random name and a locked message: the key for it is in the space, which it doesn't know. */
-const NTFY = window.HAVEN_NTFY || "https://ntfy.sh/", web = import.meta.env.MODE !== "single" && /^http/.test(location.protocol);
-export const canRing = () => !app && web && "PushManager" in window && "serviceWorker" in navigator && "Notification" in window;
+/* Nudges. While the app is open, also in the background, it shows them itself. For a closed app somebody in between has to send them, because a web page may not: that is the mailbox, where there is one.
+   Free services such as ntfy.sh turn web pages of others away. */
+const web = import.meta.env.MODE !== "single" && /^http/.test(location.protocol);
+export const canRing = () => mail.on && !app && web && "PushManager" in window && "serviceWorker" in navigator && "Notification" in window;
 export const rings = () => canRing() && !!S.ring && Notification.permission === "granted";
-const post = async (url, o) => { const r = await fetch(url, { ...o, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Error("ring " + r.status); return r; };
-/* the part that wakes up for a nudge has no access to the rest, so it gets the key in a place of its own */
-const hand = async (k) => { const c = await caches.open("haven-bell"); await (k ? c.put("./bell-key", new Response(k)) : c.delete("./bell-key")); };
+/* without a mailbox: whether this device may show nudges while the app is in the background */
+export const mayTell = () => (mail.on || app || !web || !("Notification" in window) ? "" : Notification.permission);
+export const askTell = async () => { const r = await Notification.requestPermission(); toast(r === "granted" ? "Done. Nudges show up here while the app is open in the background." : "Notifications are blocked here. You can allow them in the settings of your browser."); draw(); };
+/* shows a notification. Phones only allow it by way of the part that runs in the background */
+export const notify = async (title, o, click) => {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  if (!window.haven && web) { const r = await navigator.serviceWorker?.getRegistration?.(); if (r?.active) return r.showNotification(title, { icon: "./icon-192.png", ...o }); }
+  const n = new Notification(title, o); n.onclick = () => { n.close(); click(); };
+};
 /* "" when it worked, else why not */
 export async function ringMe(asked) {
   if (!canRing() || !(asked || S.ring)) return "no";
   if ((asked ? await Notification.requestPermission() : Notification.permission) !== "granted") return "blocked";
   try {
-    const box = mail.on, key = box ? mail.key : (await (await post(NTFY + "v1/config")).json()).web_push_public_key; if (!key) throw Error("no key");
     const r = await navigator.serviceWorker.ready; let s = await r.pushManager.getSubscription();
-    if (s && b64(new Uint8Array(s.options.applicationServerKey)) !== b64(raw(key))) { await s.unsubscribe(); s = null; }
-    s ||= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw(key) });
-    const j = s.toJSON();
-    if (box) S.bell = JSON.stringify({ e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth });
-    else {
-      const rnd = (n) => crypto.getRandomValues(new Uint8Array(n)); S.tune ||= { n: "haven" + [...rnd(20)].map((x) => (x % 36).toString(36)).join(""), k: b64(rnd(32)) };
-      await hand(S.tune.k);
-      await post(NTFY + "v1/webpush", { method: "POST", body: JSON.stringify({ endpoint: j.endpoint, auth: j.keys.auth, p256dh: j.keys.p256dh, topics: [S.tune.n] }) });
-      S.bell = JSON.stringify(S.tune);
-    }
-    S.ring = true; S.rung = Date.now(); save(); shareBell(); return "";
+    if (s && b64(new Uint8Array(s.options.applicationServerKey)) !== b64(raw(mail.key))) { await s.unsubscribe(); s = null; }
+    s ||= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw(mail.key) });
+    const j = s.toJSON(); S.bell = JSON.stringify({ e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth }); S.ring = true; save(); shareBell(); return "";
   } catch (e) { console.info("Notifications couldn't be set up:", e.message); return "failed"; }
 }
-/* they run out after two months, so this device says once a day that it is still there */
-export const keepRinging = () => { if (S.ring && !mail.on && Date.now() - (S.rung || 0) > 864e5) ringMe(); };
 export async function stopRing() {
   S.ring = false; S.bell = ""; save(); shareBell();
-  try { const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription(), j = s?.toJSON(); if (s) { if (S.tune) await post(NTFY + "v1/webpush", { method: "DELETE", body: JSON.stringify({ endpoint: j.endpoint, auth: j.keys.auth }) }).catch(() => {}); await s.unsubscribe(); } await hand(""); } catch {}
-  S.tune = null; save();
+  try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); } catch {}
 }
 /* asks for it, and says how it went */
-export const wantRing = async () => { const w = await ringMe(true); toast({ "": "Done. Nudges now reach this device when the app is closed.", blocked: "Notifications are blocked here. You can allow them in the settings of your browser.", no: "This browser can't do that." }[w] || "That didn't work. Check the connection and try again."); draw(); };
-export const shareBell = () => { const p = info()?.open && get(sp.people, S.pid); if (p && (p.bell || "") !== (S.bell || "")) put(sp.people, S.pid, { bell: S.bell || "" }); };
+export const wantRing = async () => { const w = await ringMe(true); toast({ "": "Done. Nudges now reach this device when the app is closed.", blocked: "Notifications are blocked here. You can allow them in the settings of your browser.", no: "This browser can't do that." }[w] || "This browser couldn't sign up for notifications. Try again, or use Chrome."); draw(); };
+export const shareBell = () => { const p = sp && info()?.open && get(sp.people, S.pid); if (p && (p.bell || "") !== (S.bell || "")) put(sp.people, S.pid, { bell: S.bell || "" }); };
 export async function ringThem(p, o) {
   const s = sp;
   try {
-    const b = JSON.parse(p.bell); await round();
-    if (b.n) {
-      if (!/^haven\w{10,50}$/.test(b.n)) return false;
-      const k = await crypto.subtle.importKey("raw", raw(b.k), "AES-GCM", false, ["encrypt"]);
-      return (await post(NTFY + b.n + "?cache=no", { method: "POST", body: b64(await lock(k, new TextEncoder().encode(JSON.stringify(o)))) })).ok;
-    }
+    const b = JSON.parse(p.bell); if (!b.e) return false; await round();
     if (!mail.on) return false;
     const r = await (await call("push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: b.e, body: await lockFor(b, JSON.stringify(o)) }) })).json();
     if (r.status === 404 || r.status === 410) { if (sp === s) put(s.people, p.id, { bell: "" }); return false; }

@@ -6,7 +6,7 @@ import { isPic } from "../media.js";
 import { messages, talk, seen, unread, others, mates, nudge } from "../people.js";
 import { house, housePeople } from "../names.js";
 import { jump } from "../jump.js";
-import { canRing, rings, wantRing } from "../mailbox.js";
+import { canRing, rings, wantRing, mayTell, askTell } from "../mailbox.js";
 import { whoIsIn } from "../editor.js";
 import { looksOf, matches, tieWords } from "./cast.js";
 import { LABEL } from "../files.js";
@@ -59,7 +59,7 @@ const chat = () => {
   return html`<div class="chat"><div class="log" ${down(l.length + (l.at(-1)?.id || ""), l.at(-1)?.by === S.pid)} aria-live="polite">${l.length ? repeat(l, (m) => m.id, (m, i) => { const me = m.by === S.pid, first = l[i - 1]?.by !== m.by || m.at - l[i - 1]?.at > 6e5 || l[i - 1]?.k; return m.k === "nudge" ? html`<p class="bellrow">${icon("bell-ringing")}<span>${me ? "You" : str(m.n)} nudged ${m.to === S.pid ? "you" : os.find((o) => o.pid === m.to)?.nick || "someone"}${m.t ? html`: “${str(m.t)}”` : ""}${m.page ? html` <button type="button" class="to-page" @click=${() => jump(str(m.page))}>${str(m.story)}, ${str(m.part)}</button>` : ""}</span></p>` : html`<div class=${me ? "say me" : "say"} style=${"--c:" + okColor(m.c)}>${first ? html`<small>${me ? "You" : str(m.n, "Someone")} · ${clock(m.at)}</small>` : ""}<p>${str(m.t)}</p></div>`; }) : html`<p class="hint">No messages yet. The chat is saved with this space.</p>`}</div>
     <p class="typing">${typing.length ? `${typing.map((p) => p.nick).join(", ")} ${typing.length > 1 ? "are" : "is"} typing…` : link0()}</p>
     <form class="row" @submit=${(e) => { e.preventDefault(); const i = e.target.elements.m; talk(i.value); i.value = ""; tell({ chat: 0 }); }}><textarea name="m" rows="1" aria-label="Message" placeholder="Say something" @input=${() => { if (Date.now() - told > 2000) { told = Date.now(); tell({ chat: told }); } }} @keydown=${(e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } }}></textarea><button class="ib main" aria-label="Send">${icon("paper-plane-right")}</button></form>
-    ${canRing() && !rings() && info().open && Notification.permission !== "denied" ? btn("Notify me when the app is closed", wantRing, { i: "bell-ringing", k: "quiet" }) : ""}${near.length ? html`<div class="row">${near.map((p) => btn(`Nudge ${p.nick}`, () => nudge(p.pid, "", false), { i: "bell-ringing", k: "quiet" }))}</div>` : ""}</div>`;
+    ${canRing() && !rings() && info().open && Notification.permission !== "denied" ? btn("Notify me when the app is closed", wantRing, { i: "bell-ringing", k: "quiet" }) : mayTell() === "default" && info().open ? btn("Notify me about nudges", askTell, { i: "bell-ringing", k: "quiet" }) : ""}${near.length ? html`<div class="row">${near.map((p) => btn(`Nudge ${p.nick}`, () => nudge(p.pid, "", false), { i: "bell-ringing", k: "quiet" }))}</div>` : ""}</div>`;
 };
 let told = 0;
 const link0 = () => (!info().open ? "Only you are in this space." : people().length ? "" : "Nobody else is online. They'll get your messages next time.");

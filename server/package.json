@@ -1,0 +1,16 @@
+{
+  "name": "scribehaven-mailbox",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DB": { "description": "Keeps locked changes until the other person opens the app. The name can stay as it is." }
+    }
+  }
+}

@@ -6,7 +6,7 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 const url64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const words = (s) => url64(new TextEncoder().encode(s));
 /* the only places a browser's notifications come from */
-const PUSH = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[\w-]+\.notify\.windows\.com|[\w-]+\.push\.apple\.com)\//;
+const PUSH = /^https:\/\/(fcm\.googleapis\.com|jmt17\.google\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[\w-]+\.notify\.windows\.com|[\w-]+\.push\.apple\.com)\//;
 
 let made = false;
 const tables = async (db) => {
@@ -76,7 +76,7 @@ export async function box(req, env) {
 }
 export default {
   async fetch(req, env) {
-    if (!/\/box(\/|$)/.test(new URL(req.url).pathname)) return env.ASSETS.fetch(req);
+    if (!/\/box(\/|$)/.test(new URL(req.url).pathname)) return env.ASSETS ? env.ASSETS.fetch(req) : new Response("This is the mailbox of Scribehaven. It is running.");
     try { return await box(req, env); } catch (e) { console.error(e); return json({ error: "try later" }, 500); }
   },
 };

@@ -4,7 +4,7 @@ import { jump } from "./jump.js";
 import { S, save, sp, info, ui, uid, put, get, list, draw, str, okColor, toast, COLORS } from "./store.js";
 import { people, tell } from "./sync.js";
 import { ring, SOUNDS } from "./sounds.js";
-import { ringThem, shareBell, round, mail } from "./mailbox.js";
+import { ringThem, shareBell, round, mail, notify, rings } from "./mailbox.js";
 
 export const me = () => ({ pid: S.pid, nick: S.nick || "Someone", color: S.color });
 /* two people with the same color can't be told apart, so one of them gets another, unless they chose it */
@@ -56,7 +56,7 @@ export const listen = () => {
     if (document.hidden) {
       clearInterval(flash); let k = 0;
       flash = setInterval(() => { document.title = k++ % 2 ? NAME : `${m.turn ? "Your turn!" : "A nudge!"} ${who}`; }, 1100);
-      try { if (Notification.permission === "granted" && !S.ring) { const n = new Notification(m.turn ? "Your turn to write" : `${who} nudged you`, { body: [m.page && `${str(m.story)}, ${str(m.part)}`, str(m.t)].filter(Boolean).join("\n") || `${who} is waiting in ${info().name}.`, tag: "nudge" }), code = sp.code; n.onclick = () => { window.haven?.show?.(); focus(); n.close(); ui.bell = null; if (m.page) jump(str(m.page), code); }; } } catch {}
+      if (!rings()) { const code = sp.code; notify(m.turn ? "Your turn to write" : `${who} nudged you`, { body: [m.page && `${str(m.story)}, ${str(m.part)}`, str(m.t)].filter(Boolean).join("\n") || `${who} is waiting in ${info().name}.`, tag: "nudge", renotify: true, vibrate: [120, 80, 120], data: { go: m.page && /^\w+$/.test(code + str(m.page)) ? `${code}.${str(m.page)}` : "" } }, () => { window.haven?.show?.(); focus(); ui.bell = null; if (m.page) jump(str(m.page), code); }).catch(() => {}); }
     }
     draw();
   };

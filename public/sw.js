@@ -10,12 +10,9 @@ self.addEventListener("fetch", (e) => {
   const fresh = () => fetch(e.request).then((r) => { if (r.ok) { const c = r.clone(); caches.open(BOX).then((b) => b.put(e.request, c)); } return r; });
   e.respondWith(u.pathname.includes("/assets/") ? caches.match(e.request).then((r) => r || fresh()) : fresh().catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("./"))));
 });
-const un64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 /* a nudge while the app is closed. When it's open and in view it rings by itself */
 self.addEventListener("push", (e) => e.waitUntil((async () => {
   let m = {}; try { m = e.data.json(); } catch {}
-  /* one that came by way of ntfy.sh is locked */
-  if (m.event) { try { const u = un64(m.message.message), k = await crypto.subtle.importKey("raw", un64(await (await (await caches.open("haven-bell")).match("./bell-key")).text()), "AES-GCM", false, ["decrypt"]); m = JSON.parse(await new Response(new Blob([await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12) }, k, u.subarray(12))]).stream().pipeThrough(new DecompressionStream("gzip"))).text()); } catch { m = {}; } }
   if ((await clients.matchAll({ type: "window" })).some((c) => c.visibilityState === "visible")) return;
   await self.registration.showNotification(m.turn ? "Your turn to write" : `${m.who || "Your partner"} nudged you`, { body: [m.page ? `${m.story}, ${m.part}` : m.space && `In ${m.space}`, m.t && `“${m.t}”`].filter(Boolean).join("\n"), data: { go: m.page && /^\w+$/.test(m.code + m.page) ? `${m.code}.${m.page}` : "" }, icon: "./icon-192.png", tag: "nudge", renotify: true, vibrate: [120, 80, 120] });
 })()));
