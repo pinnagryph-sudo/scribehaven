@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#c9b6ff" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="description" content="Write stories together, with shared characters, worlds, photos and music." />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-apple.png" />
+    <meta name="apple-mobile-web-app-title" content="%NAME%" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>%NAME%</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <!-- The video stays outside of the app's own drawing, so nothing you do in the app can interrupt it -->
+    <section id="video-box" aria-label="Video"><div class="video-bar"><button type="button" id="video-move" aria-label="Move the video. Drag it, or use the arrow keys">Drag to move</button><button type="button" id="video-watch">Larger</button><button type="button" id="video-out">Pop out</button></div><div id="video"></div><button type="button" id="video-grip" aria-label="Change the size of the video. Drag it, or use the arrow keys"></button></section>
+    <noscript>%NAME% needs JavaScript.</noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+/*
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Robots-Tag: noindex
+/version.json
+  Cache-Control: no-cache
+  Access-Control-Allow-Origin: *
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+/sw.js
+  Cache-Control: no-cache
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/phone.txt
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache

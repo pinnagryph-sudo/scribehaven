@@ -1,0 +1,9 @@
+node_modules
+dist
+*.zip
+!download/*.zip
+tests/.pictures
+.netlify
+desktop/out
+desktop/app
+dist-single

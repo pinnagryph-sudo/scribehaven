@@ -1,0 +1,220 @@
+import { html, icon, btn, ib, live, repeat, nothing, pick, menu, plural, num, shots, sure, files, classMap } from "../ui.js";
+import { ref } from "lit-html/directives/ref.js";
+import { keyed } from "lit-html/directives/keyed.js";
+import { S, sp, ui, save, draw, get, put, list, pagesOf, addPage, movePage, pickPage, pickProject, drop, words, ask, today, str, okColor, toast } from "../store.js";
+import { phone } from "../phone.js";
+import { goTo, toEnd, toStart } from "../where.js";
+import { huntBar, openHunt, shutHunt } from "./hunt.js";
+import { mates, myTurn, soundOf } from "../people.js";
+import { SOUNDS, GROUPS, ring } from "../sounds.js";
+import { storyPara, pageVars, fit, LINES, LINE, FIRST } from "../para.js";
+import { paraNow, setPara as setP, even, NOSPACE, ed, mount, close, cmd, repaint, putPhoto, version, restore, nextChapter, jsonOf } from "../editor.js";
+import { people } from "../sync.js";
+import { isPic, urlOf, addFiles } from "../media.js";
+import { FONTS, fontCss } from "../fonts.js";
+import { colors, readable, contrast } from "../themes.js";
+import { whose, others, nudge, folk } from "../people.js";
+import { newProject } from "./desk.js";
+import { importFiles } from "./gather.js";
+import { sendPage } from "../join.js";
+import { toHtml } from "../files.js";
+import { offer, isPrivate } from "./give.js";
+import { unsafeHTML as raw } from "lit-html/directives/unsafe-html.js";
+
+export const STATES = { idea: "Idea", draft: "Draft", revise: "Revising", done: "Done" };
+const SIZES = [12, 14, 16, 18, 20, 24, 30, 38, 48];
+const INKS = ["#1c1c1c", "#6b6b6b", "#a61e4d", "#c92a2a", "#c2410c", "#8a6100", "#2b8a3e", "#0b7285", "#1864ab", "#5f3dc4", "#9c36b5", "#ffffff"];
+const MARKS = ["#fff3a3", "#ffd6a5", "#ffc9de", "#d8c4ff", "#bfe3ff", "#c3f2c9", "#e3e3e3"];
+const at = (n, a) => ed?.isActive(n, a);
+const pop = (n) => () => { ui.pop = ui.pop === n ? "" : n; draw(); };
+const hold = (e) => e.preventDefault();
+
+/* like in Docs: lines, space before and after, and indents of the paragraphs that are chosen */
+/* what is being typed stays, even when the page is drawn again because the other person writes */
+let typing = null;
+const pt = (label, v, ph, fn, [min, max, step] = [0, 200, 1]) => html`<label class="f"><span>${label}</span><input type="number" min=${min} max=${max} step=${step} inputmode="decimal" placeholder=${ph} .value=${live(typing?.label === label ? typing.v : v === null ? "" : String(v))} @input=${(e) => { typing = { label, v: e.target.value }; }} @change=${(e) => { typing = null; fn(e.target.value === "" ? null : +e.target.value); }} @blur=${() => { if (typing) { typing = null; draw(); } }} /></label>`;
+const spacing = () => {
+  const l = pageLook(), a = paraNow(), story = +(l.line / LINE).toFixed(2), lh = a.lh ?? story, setPara = (o) => { typing = null; setP(o); }, set = (k) => (v) => setPara({ [k]: fit(k, v) }), mine = Object.keys(NOSPACE).some((k) => a[k] !== null);
+  const flip = (k, n) => { const now = a[k] ?? l[k]; return html`<button type="button" class="b" @mousedown=${hold} @click=${() => setPara({ [k]: now > 0 ? 0 : 10 })}>${icon(now > 0 ? "minus" : "plus")}${now > 0 ? "Remove" : "Add"} space ${n} paragraph</button>`; };
+  return html`<div class="pop gaps" role="group" aria-label="Line and paragraph spacing"><h5>Space between lines</h5>
+    <div class="seg">${LINES.map(([v, n]) => html`<button type="button" aria-pressed=${String(Math.abs(lh - v) < 0.02)} @mousedown=${hold} @click=${() => setPara({ lh: +v })}>${n}</button>`)}</div>
+    ${flip("before", "before")}${flip("after", "after")}
+    <div class="two-f">${pt("Before (points)", a.before, String(l.before), set("before"))}${pt("After (points)", a.after, String(l.after), set("after"))}
+    ${pt("Lines, exactly", a.lh, String(story), set("lh"), [0.8, 5, 0.05])}
+    ${pick("First line", a.first === null ? "" : String(a.first), [["", "Like the story"], ...FIRST, ...(a.first === null || FIRST.some(([v]) => +v === a.first) ? [] : [[String(a.first), String(a.first)]])], (v) => set("first")(v))}</div>
+    <div class="row">${ib("text-outdent", "Move the paragraph out", () => setPara({ left: Math.max(0, (a.left || 0) - 1) || null }), { hold: true, off: !a.left })}${ib("text-indent", "Move the paragraph in", () => setPara({ left: fit("left", (a.left || 0) + 1) }), { hold: true })}<span class="gap"></span>${mine ? btn("Like the story", () => setPara(NOSPACE), { k: "quiet" }) : ""}</div>
+    ${mine ? btn("Use this for the whole story", () => { const o = {}; for (const k of ["before", "after", "first"]) if (a[k] !== null) o[k] = a[k]; if (a.lh !== null) o.line = +(a.lh * LINE).toFixed(3); put(sp.projects, ui.proj, o); setPara({ ...NOSPACE, left: a.left }); ui.pop = ""; toast("Every paragraph without spacing of its own looks like this now."); draw(); }) : html`<p class="hint">This changes the paragraph you're in, or all the ones you selected.</p>`}</div>`;
+};
+const bar = () => {
+  const st = ed?.getAttributes("textStyle") || {}, font = str(st.fontFamily).split(",")[0].replace(/"/g, ""), size = parseInt(st.fontSize) || "";
+  const kind = at("heading", { level: 1 }) ? "h1" : at("heading", { level: 2 }) ? "h2" : at("heading", { level: 3 }) ? "h3" : at("blockquote") ? "q" : "p";
+  const sw = (l, f, clear) => html`<div class="swatches">${l.map((c) => html`<button type="button" style=${"background:" + c} aria-label=${"Color " + c} @mousedown=${hold} @click=${() => { ui.pop = ""; cmd(f(c)); }}></button>`)}<label class="own" title="Any color"><input type="color" aria-label="Any color" @change=${(e) => { ui.pop = ""; cmd(f(e.target.value)); }} /></label></div><button type="button" @click=${() => { ui.pop = ""; cmd(clear); }}>None</button>`;
+  return html`<div class="tools" role="toolbar" aria-label="Text style">
+    <span class="pop-at"><button type="button" class="b font-b" aria-expanded=${String(ui.pop === "font")} @mousedown=${hold} @click=${pop("font")} style=${`font-family:${fontCss(font || pageLook().font)}`}>${font || pageLook().font}${icon("caret-down")}</button>
+    ${ui.pop === "font" ? html`<div class="pop fonts"><button type="button" @mousedown=${hold} @click=${() => { ui.pop = ""; cmd((c) => c.unsetFontFamily()); }}>The font of this story</button>${Object.entries(FONTS).map(([g, l]) => html`<h5>${g}</h5>${l.map((f) => html`<button type="button" style=${`font-family:${fontCss(f)}`} @mousedown=${hold} @click=${() => { ui.pop = ""; cmd((c) => c.setFontFamily(fontCss(f))); }}>${f}</button>`)}`)}</div>` : ""}</span>
+    <select aria-label="Size" @change=${(e) => cmd((c) => (e.target.value ? c.setFontSize(e.target.value + "px") : c.unsetFontSize()))}><option value="" .selected=${!size}>Size</option>${SIZES.map((s) => html`<option value=${s} .selected=${s === size}>${s}</option>`)}</select>
+    <i></i>
+    ${ib("text-b", "Bold", () => cmd((c) => c.toggleBold()), { on: at("bold"), hold: true })}${ib("text-italic", "Italic", () => cmd((c) => c.toggleItalic()), { on: at("italic"), hold: true })}${ib("text-underline", "Underline", () => cmd((c) => c.toggleUnderline()), { on: at("underline"), hold: true })}
+    <span class="pop-at">${ib("palette", "Text color", pop("ink"), { open: ui.pop === "ink", hold: true })}${ui.pop === "ink" ? html`<div class="pop">${sw(INKS, (c) => (e) => e.setColor(c), (e) => e.unsetColor())}</div>` : ""}</span>
+    <span class="pop-at">${ib("highlighter", "Highlight", pop("mark"), { open: ui.pop === "mark", hold: true })}${ui.pop === "mark" ? html`<div class="pop">${sw(MARKS, (c) => (e) => e.setHighlight({ color: c }), (e) => e.unsetHighlight())}</div>` : ""}</span>
+    <span class="pop-at">${ib("arrows-out-line-vertical", "Line and paragraph spacing", pop("space"), { open: ui.pop === "space", hold: true })}${ui.pop === "space" ? spacing() : ""}</span>
+    <i></i>
+    <button type="button" class="b chap" title="Everything after the cursor moves into it" @mousedown=${hold} @click=${() => chapter()}>${icon("bookmark-simple")}<span>Chapter<span class="long"> from here</span></span></button>${ib("image", "Put in a photo, or link one to the chosen words", () => { ui.pics = { find: "" }; ui.pop = ""; draw(); }, { hold: true })}
+    <span class="pop-at extra-at">${ib("dots-three", "More styles", pop("extra"), { open: ui.pop === "extra", hold: true, k: "extra-b" })}<span class=${"extra pop" + (ui.pop === "extra" ? " open" : "")}>
+    <select aria-label="Kind of line" @change=${(e) => cmd((c) => ({ p: () => (at("blockquote") ? c.lift("blockquote") : c.setParagraph()), h1: () => c.setHeading({ level: 1 }), h2: () => c.setHeading({ level: 2 }), h3: () => c.setHeading({ level: 3 }), q: () => c.toggleBlockquote() })[e.target.value]())}>${[["p", "Text"], ["h1", "Heading"], ["h2", "Medium heading"], ["h3", "Small heading"], ["q", "Quote"]].map(([v, n]) => html`<option value=${v} .selected=${v === kind}>${n}</option>`)}</select>
+    ${ib("text-strikethrough", "Strike through", () => cmd((c) => c.toggleStrike()), { on: at("strike"), hold: true })}
+    ${[["left", "Align left"], ["center", "Center"], ["right", "Align right"], ["justify", "Justify"]].map(([a, n]) => ib("text-align-" + a, n, () => cmd((c) => c.setTextAlign(a)), { on: at({ textAlign: a }), hold: true }))}
+    ${ib("list-bullets", "List", () => cmd((c) => c.toggleBulletList()), { on: at("bulletList"), hold: true })}${ib("list-numbers", "Numbered list", () => cmd((c) => c.toggleOrderedList()), { on: at("orderedList"), hold: true })}
+    ${ib("star-four", "Scene break", () => cmd((c) => c.setHorizontalRule()), { hold: true })}${ib("link", "Link", () => { const was = ed?.getAttributes("link").href || ""; ask({ title: "Link", line: "Choose some words first, then paste an address here. Leave it empty to remove a link.", input: was, ok: "Save", done: (u) => { u = u.trim(); if (u && !/^https?:\/\//i.test(u)) u = "https://" + u; cmd((c) => (u ? c.extendMarkRange("link").setLink({ href: u }) : c.extendMarkRange("link").unsetLink())); } }); }, { on: at("link"), hold: true })}${ib("eraser", "Clear the style", () => cmd((c) => c.unsetAllMarks().updateAttributes("paragraph", NOSPACE).updateAttributes("heading", NOSPACE)), { hold: true })}</span></span>
+    <i></i>
+    ${ib("arrow-counter-clockwise", "Undo", () => cmd((c) => c.undo()), { hold: true })}${ib("arrow-clockwise", "Redo", () => cmd((c) => c.redo()), { hold: true })}
+  </div>`;
+};
+export const pageLook = () => { const p = get(sp.projects, ui.proj) || {}; return { font: p.font || "Literata", size: +p.size || 18, line: +p.line || 1.7, width: +p.width || 38, style: p.style || "indent", brk: p.brk || "* * *", cap: !!p.cap, ...storyPara(p) }; };
+const letters = (l) => `--write:${fontCss(l.font)};--size:${l.size * S.zoom}px;--lh:${l.line};--w:${l.width}em;--brk:"${l.brk}";${pageVars(l, S.zoom)}`;
+/* the colors of the sheet: from the theme, a color of one's own, or with a photo behind it */
+export const paperCss = () => {
+  const b = S.bg, t = colors(S.theme), c = b.kind === "color" ? okColor(b.paper, "#fff8e7") : t.paper;
+  const ink = b.kind === "color" ? (contrast(c, "#17131f") > contrast(c, "#f4f0f8") ? "#17131f" : "#f4f0f8") : t.ink;
+  const v = b.kind === "photo" ? Math.round((1 - Math.min(0.35, b.veil)) * 100) : 100;
+  return `--sheet:color-mix(in srgb, ${c} ${v}%, transparent);--sheet-ink:${ink};--sheet-link:${readable(t.accent, c)}`;
+};
+export const backCss = () => { const u = S.bg.kind === "photo" && S.bg.photo ? urlOf(S.bg.photo) : ""; return u ? `background-image:url(${u})` : ""; };
+
+const chapter = (blank) => ask({ title: "Start the next chapter", line: blank ? "" : "Text after the cursor moves into the new chapter.", input: nextName(), ok: "Start it", done: (t) => { if (blank) ed?.commands.setTextSelection(ed.state.doc.content.size); const id = nextChapter(t.trim() || nextName()); if (id) { pickPage(id); draw(); document.querySelector("#paper")?.scrollTo(0, 0); } } });
+const NUM = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const nextName = () => { const n = pagesOf(ui.proj).filter((p) => p.kind === "chapter").length + 1; return `Chapter ${NUM[n] || n}`; };
+/* where a chapter ends, and the way to the next one */
+const ending = (p) => {
+  if (p.kind === "notes") return "";
+  const l = pagesOf(ui.proj).filter((x) => x.kind !== "notes"), i = l.findIndex((x) => x.id === p.id), a = l[i - 1], b = l[i + 1], to = (x) => { pickPage(x.id); draw(); document.querySelector("#paper")?.scrollTo(0, 0); };
+  return html`<footer class="ending"><p><span>End of ${p.title || "this section"}</span></p>${mates().length ? html`<div class="row mid">${btn(mates().length > 1 ? "Nudge the next writer" : `${mates()[0].nick}'s turn: send a nudge`, () => { ui.pop = "turn2"; draw(); }, { i: "bell-ringing" })}</div>` : ""}<div class="row mid">${a ? btn(a.title || "Untitled", () => to(a), { i: "caret-left", k: "quiet" }) : ""}${b ? btn(`Go on to ${b.title || "Untitled"}`, () => to(b), { i: "caret-right" }) : btn("Start the next chapter", () => chapter(true), { i: "plus" })}</div></footer>`;
+};
+/* the whole story from the first chapter to the last, to read */
+export const reader = () => {
+  if (!ui.read) return "";
+  const shut = () => { ui.read = false; draw(); }, l = pagesOf(ui.proj).filter((p) => p.kind !== "notes"), k = pageLook(), pics = { get: (id) => (urlOf(id) ? { u: urlOf(id) } : null) };
+  return html`<div class="reader" role="dialog" aria-modal="true" aria-label="Read the story" style=${`${paperCss()};${letters(k)}`}><header>${ib("x", "Close", shut)}<strong>${get(sp.projects, ui.proj)?.title}</strong><select aria-label="Go to" @change=${(e) => document.getElementById("read-" + e.target.value)?.scrollIntoView()}>${l.map((p) => html`<option value=${p.id}>${p.title}</option>`)}</select></header>
+    <div class="reading">${l.map((p) => html`<section id=${"read-" + p.id}><h2>${p.title}</h2><div><div class="ink">${raw(toHtml(jsonOf(p.id), { ...k, pics, src: (x) => x.u }))}</div></div><p class="chap-end"><span>End of ${p.title || "this section"}</span></p><div class="row mid">${btn("Write here", () => { pickPage(p.id); shut(); }, { i: "pencil-line", k: "quiet" })}</div></section>`)}</div></div>`;
+};
+const outline = () => {
+  const l = pagesOf(ui.proj), here = people();
+  return html`<nav class="outline" aria-label="Sections">
+    <div class="row"><select aria-label="Project" @change=${(e) => { if (e.target.value === "+") { e.target.value = ui.proj; newProject(); } else { pickProject(e.target.value); draw(); } }}>${list(sp.projects).map((p) => html`<option value=${p.id} .selected=${p.id === ui.proj}>${p.title || "Untitled"}</option>`)}<option value="+">A new project…</option></select></div>
+    <ol>${repeat(l, (p) => p.id, (p) => html`<li class=${classMap({ on: p.id === ui.page, sub: p.kind === "scene", notes: p.kind === "notes" })}>
+      <button type="button" class="pg" aria-current=${p.id === ui.page ? "page" : nothing} @click=${() => { pickPage(p.id); ui.drawer = false; draw(); }}><span>${p.title || "Untitled"}</span><small>${p.kind === "notes" ? "Notes" : `${num(p.words)} · ${STATES[p.state] || "Idea"}`}</small></button>
+      ${here.filter((h) => h.page === p.id).map((h) => html`<button type="button" class="face s" style=${"--c:" + h.color} title=${h.nick + " is here"} aria-label=${`Go to ${h.nick} in ${p.title || "Untitled"}`} @click=${() => { pickPage(p.id); ui.drawer = false; goTo(h.pid); draw(); }}>${(h.nick[0] || "?").toUpperCase()}</button>`)}
+      ${menu("pg" + p.id, "More about " + (p.title || "this section"), [["Move up", () => movePage(p.id, -1)], ["Move down", () => movePage(p.id, 1)], [p.kind === "scene" ? "Make it a chapter" : "Make it a scene", () => put(sp.pages, p.id, { kind: p.kind === "scene" ? "chapter" : "scene" })], [p.kind === "notes" ? "Make it part of the story" : "Make it notes", () => put(sp.pages, p.id, { kind: p.kind === "notes" ? "chapter" : "notes" })], sp.projects.size > 1 && ["Move to another project", () => ask({ title: `Move “${p.title || "Untitled"}”`, line: "It goes to the end of the project you pick.", choose: list(sp.projects).filter((x) => x.id !== ui.proj).map((x) => [x.id, x.title || "Untitled"]), ok: "Move it", done: (to) => { if (!get(sp.projects, to)) return; sendPage(p.id, to); if (ui.page === p.id) ui.page = pagesOf(ui.proj)[0]?.id || ""; toast(`Moved to “${get(sp.projects, to).title || "Untitled"}”.`); } })], isPrivate() && ["Share a copy", () => offer("page", p.id)], ["Download this section", () => { ui.exp = { only: p.id }; }], ["Delete", () => sure(`Delete “${p.title || "Untitled"}”?`, "This deletes its text and older versions for everyone in this space.", "Delete it", () => { drop("pages", p.id); if (ui.page === p.id) ui.page = pagesOf(ui.proj)[0]?.id || ""; }), true]])}
+    </li>`)}</ol>
+    <div class="row add">${btn("Chapter", () => { pickPage(addPage(ui.proj, nextName(), "chapter")); draw(); }, { i: "plus", k: "quiet" })}${btn("Scene", () => { pickPage(addPage(ui.proj, "New scene", "scene", ui.page)); draw(); }, { i: "plus", k: "quiet" })}${btn("Notes", () => { pickPage(addPage(ui.proj, "Notes", "notes")); draw(); }, { i: "plus", k: "quiet" })}</div>
+    <div class="row add">${btn("Import files", () => importFiles(ui.proj), { i: "upload-simple", k: "quiet" })}${btn("Read it through", () => { ui.read = true; draw(); }, { i: "book-open", k: "quiet" })}${btn("Download", () => { ui.exp = {}; draw(); }, { i: "download-simple", k: "quiet" })}</div>
+  </nav>`;
+};
+
+/* the list of sounds, sorted. The empty one stands for what is used anyway */
+export const soundPick = (label, val, none, fn, o) => html`<label class="f"><span>${label}</span><span class="fi"><select name="s" @change=${(e) => { ring(e.target.value || o?.own || S.sound); fn?.(e.target.value); }}><option value="" .selected=${!val}>${none}</option>${Object.entries(GROUPS).map(([g, l]) => html`<optgroup label=${g}>${l.map((n) => html`<option value=${n} .selected=${n === val}>${n}</option>`)}</optgroup>`)}</select>${ib("play", "Hear it", (e) => { e.preventDefault(); ring(e.currentTarget.parentElement.querySelector("select").value || o?.own || S.sound); })}</span></label>`;
+/* a nudge about this very section: the other one sees which story it is, and a click opens it at the end */
+const turnForm = () => {
+  const l = mates(), w = whose(), mine = myTurn(), next = l.find((p) => p.here) || l[0], own = soundOf(ui.proj);
+  return html`<form class="pop turn" @submit=${(e) => { e.preventDefault(); const d = new FormData(e.target); ui.pop = ""; nudge(d.get("to"), d.get("t"), d.get("k") === "turn", ui.page, d.get("s")); draw(); }}>
+      <p class="hint">Opens “${get(sp.projects, ui.proj)?.title || "Untitled"}”, ${get(sp.pages, ui.page)?.title || "Untitled"}, at the end.</p>
+      ${l.length > 1 ? html`<label class="f"><span>Who</span><select name="to">${l.map((p) => html`<option value=${p.pid} .selected=${p === next}>${p.nick}${p.here ? "" : " (away)"}</option>`)}</select></label>` : html`<input type="hidden" name="to" .value=${next?.pid || ""} />`}
+      <label class="f"><span>What it says</span><select name="k"><option value="turn">It's your turn to write</option><option value="look">Come and look at this</option></select></label>
+      <label class="f"><span>Message (optional)</span><input name="t" maxlength="200" placeholder="I left off at the door scene" /></label>
+      ${soundPick("Sound", "", `${own} (${get(sp.projects, ui.proj)?.sound ? "this story's sound" : "your own sound"})`, null, { own })}
+      <div class="row"><button class="b main">Nudge ${l.length === 1 ? next.nick : "them"}</button>${mine ? "" : btn("It's my turn", () => { sp.now.set("turn", S.pid); ui.pop = ""; }, { k: "quiet" })}${w ? btn("No turns", () => { sp.now.delete("turn"); ui.pop = ""; }, { k: "quiet" }) : ""}</div></form>`;
+};
+const ribbon = () => {
+  const l = mates(), w = whose();
+  if (!l.length) return "";
+  const mine = myTurn();
+  return html`<div class="ribbon" style=${"--c:" + (w?.color || S.color)}><button type="button" aria-expanded=${String(ui.pop === "turn")} @click=${pop("turn")}>${icon("bookmark-simple")}${mine ? "Your turn" : w ? `${w.nick}'s turn` : "Take turns"}</button>
+    ${ui.pop === "turn" ? turnForm() : ""}</div>`;
+};
+let sprintBeep = 0;
+const sprint = () => {
+  const s = sp.now.get("sprint"); if (!s?.end) return "";
+  const left = Math.round((s.end - Date.now()) / 1000);
+  if (left < -90) return "";
+  const l = [{ nick: S.nick || "You", color: S.color, words: (S.days[today()] || 0) - (S.sprint?.id === s.id ? S.sprint.from : (S.days[today()] || 0)) }, ...people().map((p) => ({ ...p, words: p.words - (sprintFrom[s.id + p.pid] ??= p.words) }))];
+  if (left <= 0 && sprintBeep !== s.id) { sprintBeep = s.id; import("../sounds.js").then((m) => m.ring("Fanfare")); }
+  return html`<div class="sprint" role="timer"><strong>${left > 0 ? `${(left / 60) | 0}:${String(left % 60).padStart(2, "0")}` : "Time!"}</strong>${l.map((p) => html`<span><b style=${"background:" + p.color}></b>${p.nick} ${num(Math.max(0, p.words))}</span>`)}${left > 0 ? ib("x", "End the sprint", () => sp.now.delete("sprint")) : ""}</div>`;
+};
+const sprintFrom = {};
+setInterval(() => { const s = sp?.now.get("sprint"); if (s?.end > Date.now() - 95000) { if (S.sprint?.id !== s.id) { S.sprint = { id: s.id, from: S.days[today()] || 0 }; save(); } if (ui.view === "write") draw(); } }, 1000);
+export const startSprint = (min) => { sp.now.set("sprint", { id: String(Date.now()), end: Date.now() + min * 60000 }); };
+
+const lookBox = (l) => {
+  const set = (o) => put(sp.projects, ui.proj, o);
+  return html`<div class="pop look"><h5>How this story looks, for everyone</h5>
+    ${pick("Font", l.font, Object.values(FONTS).flat().map((f) => [f, f]), (v) => set({ font: v }))}
+    ${pick("Size", String(l.size), [14, 16, 17, 18, 19, 20, 22, 24, 28].map((n) => [String(n), `${n}`]), (v) => set({ size: +v }))}
+    ${pick("Space between lines", String(+(l.line / LINE).toFixed(2)), [...LINES, ["1.36", "Book (1.36)"], [String(+(l.line / LINE).toFixed(2)), String(+(l.line / LINE).toFixed(2))]].filter(([v], i, all) => all.findIndex((x) => x[0] === v) === i).sort((x, y) => x[0] - y[0]), (v) => set({ line: +(v * LINE).toFixed(3) }))}
+    ${pick("Width of the page", String(l.width), [["30", "Narrow"], ["38", "Book"], ["48", "Wide"], ["64", "Very wide"]], (v) => set({ width: +v }))}
+    ${pick("Paragraphs", l.own ? "own" : l.style, [["indent", "First line moved in, like a book"], ["spaced", "Space between them"], ...(l.own ? [["own", "My own spacing"]] : [])], (v) => v !== "own" && set({ style: v, before: null, after: null, first: null }))}
+    <div class="two-f">${pt("Before (points)", l.before, "0", (v) => set({ before: fit("before", v) }))}${pt("After (points)", l.after, "0", (v) => set({ after: fit("after", v) }))}</div>
+    ${pick("First line", String(l.first), [...FIRST, ...(FIRST.some(([v]) => +v === l.first) ? [] : [[String(l.first), String(l.first)]])], (v) => set({ first: +v }))}
+    ${pick("Scene break", l.brk, ["* * *", "❦", "⁂", "✦ ✦ ✦", "~", "☾ ✧ ☽", "— ◆ —"].map((b) => [b, b]), (v) => set({ brk: v }))}
+    <label class="tick"><input type="checkbox" .checked=${l.cap} @change=${(e) => set({ cap: e.target.checked })} />A large first letter</label>
+    ${btn("Make all sections match", () => sure("Make all sections match?", "This takes away fonts, sizes and spacing that single words and paragraphs have of their own, in every section. Bold, italics, colors and centered lines stay. An older version of each section is kept.", "Make them match", () => { const n = pagesOf(ui.proj).filter((p) => p.kind !== "notes" && even(p.id)).length; toast(n ? `${plural(n, "section")} changed.` : "They all match already."); }), { i: "text-align-left" })}
+    ${soundPick("Nudge sound of this story", get(sp.projects, ui.proj)?.sound || "", "Whoever nudges uses their own", (v) => set({ sound: v }))}
+    <h5>Behind your page, only for you</h5>${backPick()}</div>`;
+};
+export const backPick = () => html`<div class="stack">
+  ${pick("Background", S.bg.kind, [["theme", "From the theme"], ["color", "A color of my own"], ["photo", "A photo"]], (v) => { S.bg = { ...S.bg, kind: v }; save(); if (v === "photo" && !S.bg.photo) choosePhoto(); draw(); })}
+  ${S.bg.kind === "color" ? html`<div class="swatches">${["#fff8e7", "#f3ead7", "#fdeef0", "#e9f3ee", "#e8eefb", "#efe8fb", "#d9d9d6", "#2b2a33", "#1f2a24", "#14161c"].map((c) => html`<button type="button" style=${"background:" + c} aria-label=${"Page color " + c} aria-pressed=${String(S.bg.paper === c)} @click=${() => { S.bg = { ...S.bg, paper: c }; save(); draw(); }}></button>`)}<label class="own"><input type="color" aria-label="Any page color" .value=${S.bg.paper} @input=${(e) => { S.bg = { ...S.bg, paper: e.target.value }; save(); draw(); }} /></label></div>` : ""}
+  ${S.bg.kind === "photo" ? html`<div class="row">${btn(S.bg.photo ? "Another photo" : "Choose a photo", choosePhoto, { i: "image" })}</div><label class="f"><span>Page transparency</span><input type="range" min="0" max="0.35" step="0.05" .value=${String(S.bg.veil)} @input=${(e) => { S.bg = { ...S.bg, veil: +e.target.value }; save(); draw(); }} /></label>` : ""}
+</div>`;
+const choosePhoto = () => files("image/png,image/jpeg,image/webp", false, async ([f]) => { if (!f) return; const { keepOwn } = await import("../media.js"); const id = await keepOwn(f); if (id) { S.bg = { ...S.bg, kind: "photo", photo: id }; save(); draw(); } });
+
+/* choosing a photo of this space for the text */
+export const photoPicker = () => {
+  if (!ui.pics) return "";
+  const q = ui.pics.find.toLowerCase(), names = new Map([...list(sp.cast), ...list(sp.world)].map((c) => [c.id, c.name])), some = ed && !ed.state.selection.empty;
+  const l = list(sp.media).filter((m) => isPic(m) && (!q || `${m.cap} ${m.name} ${m.section} ${names.get(m.owner) || ""}`.toLowerCase().includes(q)));
+  const by = new Map(); for (const m of l) { const k = `${names.get(m.owner) || (m.section === "In the text" ? "In the text" : "Project photos")}${names.get(m.owner) && m.section ? " · " + m.section : ""}`; by.set(k, [...(by.get(k) || []), m]); }
+  const shut = () => { ui.pics = null; draw(); };
+  return html`<div class="veil" @click=${(e) => e.target === e.currentTarget && shut()}><div class="dlg wide" role="dialog" aria-modal="true" aria-label="Photos"><header><h2>${some ? "Which photo belongs to these words?" : "Which photo goes here?"}</h2>${ib("x", "Close", shut)}</header>
+    <p>${some ? "Tapping the selected words will open the photo." : "The photo goes in at the cursor. To link it to a word, select the word first."}</p>
+    <div class="row"><input type="search" placeholder="Search by character, place or caption" aria-label="Search photos" .value=${live(ui.pics.find)} @input=${(e) => { ui.pics.find = e.target.value; draw(); }} />${btn("From this device", () => files("image/png,image/jpeg,image/webp,image/gif", true, async (f) => { const ids = await addFiles(f, { owner: ui.page, proj: ui.proj, section: "In the text" }); ids.forEach(putPhoto); shut(); }), { i: "upload-simple", k: "main" })}</div>
+    ${[...by].map(([k, v]) => html`<h4>${k}</h4>${shots(v, { click: (m) => { putPhoto(m.id); shut(); } })}`)}${l.length ? "" : html`<p>There are no photos ${q ? "like that" : "in this space yet"}.</p>`}</div></div>`;
+};
+export const versionBox = () => {
+  if (!ui.old) return "";
+  const l = list(sp.snaps).filter((s) => s.page === ui.old).sort((a, b) => b.at - a.at), shut = () => { ui.old = ""; draw(); };
+  return html`<div class="veil" @click=${(e) => e.target === e.currentTarget && shut()}><div class="dlg wide" role="dialog" aria-modal="true" aria-label="Older versions"><header><h2>Older versions</h2>${ib("x", "Close", shut)}</header><p>The app keeps a version every ten minutes while you write. You can also save one yourself.</p>
+  <div class="row">${btn("Save this version", () => ask({ title: "Save this version", line: "Name this version", input: "", ok: "Keep it", done: (n) => { toast(version(ui.old, n.trim() || "Kept by hand") ? "Version saved." : "This version is already saved."); } }), { i: "floppy-disk", k: "main" })}</div>
+  <ul class="rows">${l.map((s) => { let t = ""; try { t = str(JSON.parse(s.text).content?.map((n) => (n.content || []).map((k) => k.text || "").join("")).join(" ")).slice(0, 160); } catch {} return html`<li><div><strong>${s.name || "Saved by itself"}</strong><small>${new Date(s.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${s.by ? ` · ${s.by}` : ""}</small><p>${t}…</p></div>${btn("Go back to this", () => { restore(s); shut(); toast("That version is back. What you had before is kept as a version too."); })}</li>`; })}</ul>${l.length ? "" : html`<p>No versions yet.</p>`}</div></div>`;
+};
+
+const sheet = () => ref((el) => { if (el) queueMicrotask(() => el.isConnected && mount(el, ui.page)); else close(); });
+const hosts = new Map();
+const hostFor = (id) => { if (!hosts.has(id)) { hosts.clear(); hosts.set(id, sheet()); } return hosts.get(id); };
+export const write = () => {
+  if (!list(sp.projects).length) return html`<div class="page"><div class="empty"><h3>Start with a project</h3><p>A project holds your chapters, scenes and notes. It can be a novel, a roleplay or a page of poems.</p>${btn("New project", newProject, { k: "main", i: "plus" })}</div></div>`;
+  if (!get(sp.projects, ui.proj)) pickProject(list(sp.projects)[0].id);
+  /* opened before its sections arrived from the other person, or the open one is gone: go to the first that is there */
+  if (get(sp.pages, ui.page)?.proj !== ui.proj && pagesOf(ui.proj).length) pickProject(ui.proj);
+  const p = get(sp.pages, ui.page), l = pageLook();
+  const dress = `${paperCss()};${letters(l)}`;
+  return html`<div class=${classMap({ write: true, open: S.outline && !S.focus, drawer: ui.drawer })}>
+    ${S.focus && !ui.drawer ? "" : outline()}${ui.drawer && phone() ? html`<button type="button" class="shade" aria-label="Close the sections" @click=${() => { ui.drawer = false; draw(); }}></button>` : ""}
+    <div class="stage" style=${backCss()}>
+      ${p ? html`${bar()}${huntBar()}<div class="scroll" id="paper"><article class=${"sheet" + (l.cap ? " cap" : "")} style=${dress}>${ribbon()}
+        <input class="title" aria-label="Title of this section" placeholder="Title" .value=${live(str(p.title))} @input=${(e) => put(sp.pages, p.id, { title: e.target.value.slice(0, 160) })} />
+        ${keyed(p.id + sp.code, html`<div class="host" ${hostFor(p.id + sp.code)}></div>`)}${ending(p)}</article></div><div id="spots"><div class="ups"></div><div class="downs"></div><div class="ends">${ib("arrow-line-up", "Go to the start", toStart, { k: "to-up", hold: true })}${ib("arrow-line-down", "Go to the end", () => toEnd(), { k: "to-down", hold: true })}</div></div>
+      <footer class="foot">
+        ${ib("list", "Sections", () => { if (phone()) ui.drawer = !ui.drawer; else { S.outline = !S.outline; S.focus = false; save(); } draw(); }, { on: phone() ? !!ui.drawer : S.outline })}
+        ${ib("magnifying-glass", "Search in this section", () => (ui.hunt ? shutHunt() : openHunt()), { on: !!ui.hunt })}${mates().length ? html`<span class="pop-at up bell-at">${ib("bell-ringing", "Nudge about this section", pop("turn2"), { open: ui.pop === "turn2" })}${ui.pop === "turn2" ? turnForm() : ""}</span>` : ""}
+        ${pick("State", p.state, Object.entries(STATES), (v) => put(sp.pages, p.id, { state: v }), { quiet: true })}
+        <span class="count">${plural(p.words, "word")}<small> of ${num(words(ui.proj))} in the project</small></span><span class="saved">${icon("check")}Saved</span>
+        <span class="gap"></span>
+        <span class="pop-at up">${ib("hourglass", "Timed writing sprint", pop("sprint"), { open: ui.pop === "sprint" })}${ui.pop === "sprint" ? html`<div class="pop menu">${[5, 10, 15, 25].map((m) => html`<button type="button" @click=${() => { ui.pop = ""; startSprint(m); }}>${m} minutes</button>`)}</div>` : ""}</span>
+        ${ib("eye", "Who wrote what", () => { S.who = !S.who; save(); repaint(); draw(); }, { on: S.who })}
+        ${ib("user", "Mark names in the text", () => { S.names = !S.names; save(); repaint(); draw(); }, { on: S.names })}
+        ${ib("clock-counter-clockwise", "Older versions", () => { version(p.id, "auto"); ui.old = p.id; draw(); })}
+        ${ib("minus", "Smaller on this screen", () => { S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(1)); save(); draw(); })}${ib("plus", "Larger on this screen", () => { S.zoom = Math.min(2, +(S.zoom + 0.1).toFixed(1)); save(); draw(); })}
+        <span class="pop-at up">${ib("paint-brush", "Look of the page", pop("look"), { open: ui.pop === "look" })}${ui.pop === "look" ? lookBox(l) : ""}</span>
+      </footer>${sprint()}` : html`<div class="page"><div class="empty"><h3>This project is empty</h3><p>Add a chapter or import a file.</p><div class="row mid">${btn("First chapter", () => { pickPage(addPage(ui.proj, "Chapter one")); draw(); }, { k: "main", i: "plus" })}${btn("Import files", () => importFiles(ui.proj), { i: "upload-simple" })}</div></div></div>`}
+    </div></div>`;
+};
