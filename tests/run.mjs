@@ -37,7 +37,7 @@ const person = async (name, { skew = 0, lag = 20, ...opt } = {}) => {
 const come = async (p, n, url = URL0) => { await p.goto(url); await p.fill("[name=nick]", n); await p.click(".hello-page .b.main"); await p.waitForSelector(".app"); };
 const until = async (p, f, a, ms = 12000) => p.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);
 /* the library opens as a bookshelf. "Projects" means the list in it */
-const nav = async (p, t) => { await p.click(`.rail button:has-text("${t === "Projects" ? "Library" : t}")`); if (t === "Projects") await p.click('.seg button:text-is("List")'); };
+const nav = async (p, t) => { await p.click(`.rail button:has-text("${t === "Projects" ? "Library" : t}")`); if (t === "Projects") { await p.click('.seg button:text-is("List")'); await p.waitForSelector("ul.rows.library, .empty"); } };
 const shot = (p, n) => p.screenshot({ path: OUT + n + ".png" });
 const say = async (p, t) => { await p.fill(".dlg input.first", t); await p.click(".dlg .b.main"); };
 const down = async (p, f) => { const [d] = await Promise.all([p.waitForEvent("download", { timeout: 30000 }), f()]); const q = OUT + d.suggestedFilename(); await d.saveAs(q); return q; };

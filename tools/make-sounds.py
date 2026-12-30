@@ -16,6 +16,7 @@ FONT = "https://raw.githubusercontent.com/gleitz/midi-js-soundfonts/gh-pages/Flu
 ESC = "https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/"
 LIB = "https://raw.githubusercontent.com/Robj1925/free-sfx-library/main/sounds/lavender-cc0-sounds/"
 CHIMES = "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/wind-chimes.mp3"
+VCSL = "https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck Idiophones/"
 SEL = "https://raw.githubusercontent.com/rbanffy/selectric-mode/master/"
 PAPER = LIB + "bb - Books Paper Writing (Jan 2021)/"
 
@@ -91,7 +92,17 @@ def _(): return Mix(2.8).run(box, [79, 83, 86, 91], 0.17, vel=[.8, .8, .9, 1]).d
 @sound("Gothic")
 def _(): m = Mix(4.8).n("tubular_bells", 45, 0, 1).n("tubular_bells", 57, 0, .35).n("tubular_bells", 45, 1.7, .6); m.n("church_organ", [45, 57, 60, 64], .25, .13, len=2.5, soft=.6, rel=1.2, high=2600); return m.done(CHURCH, .75)
 @sound("Chimes")
-def _(): return Mix(5).put(resample_poly(clip(CHIMES, 18.78, 21.2, 1500, None, .3), 3, 2), 0).done(ROOM, .25)  # one breath of wind. Played slower, the small chimes sound like longer ones
+def _(): return Mix(6).put(resample_poly(clip(CHIMES, 18.78, 21.2, 1200, None, .2), 2, 1)).done(ROOM, .3)  # one breath of wind, played at half the speed so the small chimes sound like big ones
+def tube(n):
+    """a hand chime, a metal tube that is struck"""
+    f, b = ("sus_G#5_r01_main.wav", 80) if n < 82 else ("sus_C6_r01_main.wav", 84); x = clip(VCSL + "Hand Chimes/" + f, low=150, fade=.5); i = np.argmax(np.abs(x) > .05); return bent(x[max(0, i - 60):], np.full(len(x), float(n - b)))
+@sound("Hand chimes")
+def _():
+    m = Mix(5.5)
+    for n, t, g, p in ((80, 0, .6, -.3), (85, .31, .5, .4), (78, .47, .75, -.5), (87, .95, .45, .2), (82, 1.12, .8, .5), (75, 1.66, .7, -.2), (85, 1.83, .35, .4), (80, 2.5, .35, 0)): m.put(tube(n), t, g, p)
+    return m.done(HALL, .35)
+@sound("Sparkling chimes")
+def _(): return Mix(6).put(resample_poly(clip(VCSL + "Mark Trees/Legacy/windchimes_slowDesc1.wav", 0.76, 4.44, 1125, None, 1.28), 5, 4)).done(ROOM, .25)  # a row of tiny bars, brushed by hand
 @sound("Tropical")
 def _(): return Mix(2.8).run("steel_drums", [67, 72, 76, 74, 79], .17, g=.8).run("marimba", [48, 55, 52, 55, 60], .17, g=.7).done(ROOM, .4)
 @sound("Harp")
