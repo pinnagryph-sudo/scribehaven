@@ -232,7 +232,7 @@ export function mount(el, id) {
       Names, Who, Hunt,
     ]),
     onSelectionUpdate: draw,
-    onTransaction: ({ transaction: t }) => { tally(t); if (t.docChanged && S.who) paintWho(); },
+    onTransaction: ({ transaction: t }) => { if (t.docChanged || t.storedMarksSet) draw(); tally(t); if (t.docChanged && S.who) paintWho(); },
     onUpdate: ({ editor, transaction: t }) => { if (!t.getMeta("y-sync$")) { unsaved = true; typed(id, editor); } },
   });
   tell({ page: id });

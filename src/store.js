@@ -10,7 +10,7 @@ export const okColor = (c, or = "#7048e8") => (/^#[0-9a-f]{6}$/i.test(c) ? c : o
 const fresh = {
   pid: uid(), nick: "", color: COLORS[(Math.random() * COLORS.length) | 0], theme: "Lilac", spaces: [], cur: "",
   view: "desk", side: true, sideTab: "cast", outline: true, focus: false, zoom: 1, names: true, who: false,
-  sound: "Sweet", override: "", vol: 0.7, mvol: 0.6, mine: [], goal: 300, days: {}, handled: [], themes: [], bg: { kind: "theme", paper: "#fff8e7", photo: "", veil: 0.35 }, read: {}, exp: { fmt: "docx", look: "book" }, seenTips: false,
+  sound: "Sweet", override: "", chatSound: "Soft pop", chatTell: true, vol: 0.7, mvol: 0.6, mine: [], goal: 300, days: {}, handled: [], themes: [], bg: { kind: "theme", paper: "#fff8e7", photo: "", veil: 0.35 }, read: {}, exp: { fmt: "docx", look: "book" }, seenTips: false,
 };
 export let S = { ...fresh };
 /* Everything in S is kept twice. localStorage is quick to read, but a phone writes it to its memory only now and then, and throws away the rest when the app is swiped away.

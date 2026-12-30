@@ -18,13 +18,14 @@ import { map } from "./views/ties.js";
 import { world, prompts } from "./views/world.js";
 import { glossary, terms, openTerm, ready as warmGlossary } from "./views/glossary.js";
 import { NAME } from "./name.js";
-import { photos, lightbox, music, settings, setMe } from "./views/more.js";
+import { photos, lightbox, music, settings, setMe, pace } from "./views/more.js";
 import { side } from "./views/side.js";
 import "./fonts.js";
 import { mail, site, setSite, look, watch, app } from "./mailbox.js";
-import { phone, track, shutOne } from "./phone.js";
+import { phone, track, shutOne, perch } from "./phone.js";
 import { settle } from "./screen.js";
 import { jump } from "./jump.js";
+import { toneBox } from "./views/tone.js";
 import { chosenMenu, addBox } from "./views/chosen.js";
 import { coverBox } from "./views/cover.js";
 import { openHunt } from "./views/hunt.js";
@@ -34,6 +35,7 @@ import { goTo, place } from "./where.js";
 import { watch as watchPage } from "./views/watch.js";
 
 const VIEWS = { desk: [desk, "Desk", "house"], library: [library, "Projects", "book-open"], write: [write, "Write", "pencil-line"], cast: [cast, "Characters", "users-three"], ties: [map, "Relationships", "tree-structure"], world: [world, "World", "globe-hemisphere-west"], prompts: [prompts, "Prompts", "sparkle"], glossary: [glossary, "Glossary", "book-bookmark"], photos: [photos, "Photos", "images"], music: [music, "Music", "music-notes"], watch: [watchPage, "Watch", "youtube-logo"], settings: [settings, "Settings", "gear-six"] };
+const MORE = ["library", "ties", "prompts", "glossary", "photos", "music", "watch", "settings"];
 const nav = (k) => html`<li><button type="button" aria-current=${ui.view === k ? "page" : nothing} @click=${() => { go(k, k === "cast" ? { char: "", look: "" } : k === "world" ? { world: "" } : k === "prompts" ? { sparks: false } : {}); ui.sheet = false; }}>${icon(VIEWS[k][2])}<span>${VIEWS[k][1]}</span></button></li>`;
 const openSide = (t) => { if (t) S.sideTab = t; if (phone()) ui.sheet = true; else { S.side = true; ui.sideAsk = true; } save(); draw(); };
 /* the side stays away while there is nothing to show in it, unless someone asks for it */
@@ -61,7 +63,7 @@ const dock = () => {
   return html`<section class="dock" aria-label="Music"><div class="row">${P.t.kind === "place" ? "" : ib("skip-back", "Previous", () => step(-1))}${ib(P.on ? "pause" : "play", P.on ? "Pause" : "Play", toggle, { k: "main" })}${ib("skip-forward", "Next", () => step(1))}</div>
     <div class="what"><strong>${P.t.title}</strong><small>${P.err || (P.busy ? `Getting it from someone who has it${got ? `, ${got}%` : ""}` : live0 ? `${P.on && P.gap !== null && Math.abs(P.gap) < 0.3 ? "In step" : P.on ? "Getting in step" : "Paused"} with ${listeners().map((x) => x.nick).join(", ")}` : P.live ? "Others can join from the Music page" : "Only you hear this")}</small></div>
     ${P.t.kind === "place" ? "" : html`<input id="line" type="range" min="0" max=${l || 1} step="1" .value=${live(String(p))} aria-label="Position" @change=${(e) => seek(+e.target.value)} /><span id="pos" .textContent=${l ? `${mmss(p)} / ${mmss(l)}` : ""}></span>`}
-    <label class="vol">${icon("speaker-high")}<input type="range" min="0" max="1" step="0.02" .value=${String(S.mvol)} aria-label="Volume of the music" @input=${(e) => volume(+e.target.value)} /></label>
+    ${P.t.kind === "place" ? "" : pace()}<label class="vol">${icon("speaker-high")}<input type="range" min="0" max="1" step="0.02" .value=${String(S.mvol)} aria-label="Volume of the music" @input=${(e) => volume(+e.target.value)} /></label>
     ${info().open ? ib("users-three", P.live ? "Stop listening together" : "Listen together", together, { on: P.live }) : ""}${ib("x", "Stop the music", quit)}</section>`;
 };
 
@@ -117,9 +119,9 @@ function paint() {
   const [view] = VIEWS[ui.view] || VIEWS.desk, wr = ui.view === "write", foc = (wr && S.focus) || (ui.view === "watch" && ui.cinema), showSide = phone() ? ui.sheet : sideOn() && !foc && ui.view !== "settings" && ui.view !== "ties";
   document.body.className = [document.body.classList.contains("video") && "video", foc && "focus", showSide && "with-side", P.t && "with-dock"].filter(Boolean).join(" ");
   render(html`<div class="app">${top()}<nav class="rail" aria-label="Main"><ul>${Object.keys(VIEWS).map(nav)}</ul></nav><main id="main" class=${ui.view}>${view()}</main>${showSide ? side() : ""}${dock()}
-    <nav class="tabs-bottom" aria-label="Main"><ul>${["desk", "write", "cast", "world"].map(nav)}<li><button type="button" aria-expanded=${String(!!ui.more)} @click=${() => { ui.more = !ui.more; draw(); }}>${icon("dots-three")}<span>More</span></button></li></ul>${ui.more ? html`<ul class="more-list">${["library", "ties", "prompts", "glossary", "photos", "music", "watch", "settings"].map(nav)}</ul>` : ""}</nav></div>
-    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}</div>`, root);
-  settle(); place();
+    <nav class="tabs-bottom" aria-label="Main"><ul>${["desk", "write", "cast", "world"].map(nav)}<li><button type="button" aria-expanded=${String(!!ui.more)} aria-current=${MORE.includes(ui.view) ? "true" : nothing} @click=${() => { ui.more = !ui.more; draw(); }}>${icon("dots-three")}<span>More</span></button></li></ul>${ui.more ? html`<ul class="more-list">${MORE.map(nav)}</ul>` : ""}</nav></div>
+    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}</div>`, root);
+  settle(); place(); perch();
   /* a dialog that just opened gets the focus, and gives it back */
   const d = [...root.querySelectorAll("[role=dialog]")].at(-1), k = d ? d.getAttribute("aria-label") : "";
   if (k !== focusOn) { if (!focusOn && k) before = document.activeElement; focusOn = k; if (d) { const f = d.querySelector(".first") || d.querySelector("input,button"); f?.focus(); f?.select?.(); } else before?.isConnected && before.focus?.({ preventScroll: true }); }
@@ -136,8 +138,11 @@ async function begin() {
   else if (!sp) await openSpace(S.spaces.some((s) => s.code === S.cur) ? S.cur : S.spaces[0].code);
   ready = true; setTimeout(warmGlossary, 4000); look(); tellMe(); tell(); draw(); wanted();
 }
-let lastSeen = "";
-setInterval(() => { if (!ready) return; const k = ui.view + ui.page; if (k !== lastSeen) { lastSeen = k; tell(); } }, 400);
+/* away: the app isn't in view, or nobody has touched it for two minutes. Then messages also go to the phone */
+let lastSeen = "", touched = Date.now();
+for (const k of ["pointerdown", "keydown", "wheel", "touchmove", "pointermove"]) addEventListener(k, () => { touched = Date.now(); }, { capture: true, passive: true });
+const present = () => { if (!ready) return; const away = document.hidden || Date.now() - touched > 120000, k = ui.view + ui.page + away; if (k !== lastSeen) { lastSeen = k; tell({ away }); } };
+setInterval(present, 400); document.addEventListener("visibilitychange", () => { if (!document.hidden) touched = Date.now(); present(); });
 setInterval(() => ready && draw(), 30000);
 addEventListener("hashchange", () => { if (ready) wanted(); const c = /join=([a-z0-9]{14})/.exec(location.hash)?.[1]; if (c) { pending = c; if (S.nick) begin(); else paint(); } });
 addEventListener("resize", () => ready && draw());

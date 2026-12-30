@@ -33,13 +33,14 @@ export class FarPlayer {
   getCurrentTime() { const s = this.s; return s.state === 1 ? s.pos + Math.min(3, Math.max(0, (Date.now() - s.at) / 1000)) * s.rate : s.pos; }
   getDuration() { return this.s.len; }
   getPlayerState() { return this.s.state; }
+  getPlaybackRate() { return this.s.rate; }
   getAvailablePlaybackRates() { return this.s.rates; }
   getVideoData() { return { title: this.s.title }; }
   playVideo() { this.say("play"); }
   pauseVideo() { this.say("pause"); }
   seekTo(v) { this.s = { ...this.s, pos: v, at: Date.now() }; this.say("seek", { v }); }
   setVolume(v) { this.v = v; this.say("vol", { v }); }
-  setPlaybackRate(v) { this.say("rate", { v }); }
+  setPlaybackRate(v) { this.s = { ...this.s, rate: v }; this.say("rate", { v }); }
   destroy() { this.say("stop"); if (cur === this) cur = null; }
 }
 if (ch) ch.onmessage = ({ data: d }) => {

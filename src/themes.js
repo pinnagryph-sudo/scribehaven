@@ -52,4 +52,7 @@ export function wear(name) {
   r.dataset.pattern = c.pattern;
   r.style.colorScheme = c.dark ? "dark" : "light";
   document.querySelector("meta[name=theme-color]")?.setAttribute("content", c.frame);
+  /* the bars of an installed app take their color from its manifest. sw.js puts this one in */
+  if (told !== c.frame && "caches" in window && import.meta.env.MODE !== "single") { told = c.frame; caches.open("haven-look").then((b) => b.put("./look.json", new Response(JSON.stringify({ frame: c.frame })))).catch(() => {}); }
 }
+let told = "";

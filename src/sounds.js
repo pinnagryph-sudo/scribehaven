@@ -115,12 +115,39 @@ function hiss(c, out, at, len, f, g) {
 const WET = { "Harp sweep": 0.4, Violin: 0.35, Cello: 0.35, Strings: 0.45, "Hopeful chords": 0.25, "Sad chords": 0.35, "Dreamy chord": 0.7, "Dark chord": 0.5, Koto: 0.3, Guzheng: 0.3, Erhu: 0.35, "Bamboo flute": 0.6, "Temple gong": 0.6, Harmonica: 0.4, Showdown: 0.7, "Reed flute": 0.7, "Desert drums": 0.2, "Sleigh bells": 0.25, Snowfall: 0.7, Icicles: 0.7, "Winter wind": 0.6, Birdsong: 0.3, Blossom: 0.35, "Spring rain": 0.4, Gothic: 0.7, Chimes: 0.4, Haunted: 0.8, Fairy: 0.4, Raindrop: 0.6, Harp: 0.3, Lullaby: 0.4, Sweet: 0.25 };
 let hall = null;
 /* how loud each one gets, for the tests */
-export const measure = async (name) => { const c = new OfflineAudioContext(1, 44100 * 5, 44100); SOUNDS[name][1](c, c.destination); const d = (await c.startRendering()).getChannelData(0); let top = 0, end = 0; for (let i = 0; i < d.length; i++) { const x = Math.abs(d[i]); if (x > top) top = x; if (x > 0.004) end = i; } return [top, end / 44100]; };
+export const measure = async (name) => { const c = new OfflineAudioContext(1, 44100 * 5, 44100); (SOUNDS[name] || CHATS[name])[1](c, c.destination); const d = (await c.startRendering()).getChannelData(0); let top = 0, end = 0; for (let i = 0; i < d.length; i++) { const x = Math.abs(d[i]); if (x > top) top = x; if (x > 0.004) end = i; } return [top, end / 44100]; };
+const wet = (c, g, name, h) => { if (!WET[name]) return; const w = c.createGain(); w.gain.value = WET[name]; g.connect(w).connect(h); h.connect(c.destination); };
 export function ring(name) {
-  const s = SOUNDS[name] || SOUNDS.Sweet, c = audio(), g = c.createGain();
+  if (!SOUNDS[name]) name = "Sweet";
+  const c = audio(), g = c.createGain();
   g.gain.value = S.vol; g.connect(c.destination);
-  if (WET[name]) { hall ||= room(c); const w = c.createGain(); w.gain.value = WET[name]; g.connect(w).connect(hall); hall.connect(c.destination); }
-  s[1](c, g);
+  if (WET[name]) wet(c, g, name, (hall ||= room(c)));
+  SOUNDS[name][1](c, g);
+}
+/* for messages in the chat: short and quiet, so they don't get on anyone's nerves */
+export const CHATS = {
+  "Soft pop": ["Barely there", (c, o) => note(c, o, 67, 0, { len: 0.12, soft: 0.006, gain: 0.3, bend: 7 })],
+  "Water drop": ["One small drop", (c, o) => note(c, o, 79, 0, { len: 0.16, gain: 0.2, bend: 8 })],
+  "Two notes": ["Up a step, very light", run([76, 81], 0.09, { parts: BOX, len: 0.45, soft: 0.008, gain: 0.13 })],
+  Marimba: ["A single wooden note", run([72], 0, { parts: WOOD, len: 0.35, gain: 0.3 })],
+  "Little bell": ["Far away", run([88], 0, { parts: BOX, len: 0.8, soft: 0.006, gain: 0.12 })],
+  "Page turn": ["Paper", (c, o) => { hiss(c, o, 0, 0.16, 2600, 0.3); hiss(c, o, 0.1, 0.12, 4200, 0.2); }],
+  "Pen tap": ["A pen on the desk", (c, o) => { hiss(c, o, 0, 0.03, 1900, 0.5); note(c, o, 74, 0, { len: 0.05, gain: 0.12 }); }],
+};
+export function chime(name, k = 1) {
+  const s = CHATS[name]; if (!s || !S.vol) return;
+  const c = audio(), g = c.createGain(); g.gain.value = S.vol * k; g.connect(c.destination); s[1](c, g);
+}
+/* a nudge sound as a file, so a phone can use it for its notifications */
+export async function asFile(name) {
+  const rate = 44100, c = new OfflineAudioContext(2, rate * 5, rate), g = c.createGain(); g.connect(c.destination);
+  wet(c, g, name, room(c)); SOUNDS[name][1](c, g);
+  const b = await c.startRendering(), l = b.getChannelData(0), r = b.getChannelData(1); let top = 0.01, end = 0;
+  for (let i = 0; i < l.length; i++) { const x = Math.max(Math.abs(l[i]), Math.abs(r[i])); if (x > top) top = x; if (x > 0.003) end = i; }
+  const n = Math.min(l.length, end + 2000), v = new DataView(new ArrayBuffer(44 + n * 4)), w = (at, s) => [...s].forEach((x, i) => v.setUint8(at + i, x.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true);
+  for (let i = 0; i < n; i++) { const f = (0.85 / top) * 32767 * Math.min(1, (n - i) / 2000); v.setInt16(44 + i * 4, l[i] * f, true); v.setInt16(46 + i * 4, r[i] * f, true); }
+  return new Blob([v], { type: "audio/wav" });
 }
 
 /* ---- places to write in: rain, fire, sea. They go on until they are stopped ---- */

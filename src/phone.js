@@ -20,11 +20,13 @@ const show = () => {
   const r = s.getRangeAt(0).getBoundingClientRect(), b = box.getBoundingClientRect();
   if (r.height && (r.bottom > b.bottom - 24 || r.top < b.top)) box.scrollTop += r.bottom - b.bottom + b.height * 0.4;
 };
-vv?.addEventListener("resize", fit); addEventListener("resize", fit); document.addEventListener("focusin", () => setTimeout(fit, 50)); document.addEventListener("focusout", () => setTimeout(fit, 50));
+/* the tools for the text stand at the bottom on a phone, right above the keyboard. What opens from them opens upwards */
+export const perch = () => { const t = ui.pop && phone() && document.querySelector(".tools"); if (t) document.documentElement.style.setProperty("--perch", Math.max(0, innerHeight - t.getBoundingClientRect().top) + "px"); };
+vv?.addEventListener("resize", () => { fit(); perch(); }); addEventListener("resize", () => { fit(); requestAnimationFrame(perch); }); document.addEventListener("focusin", () => setTimeout(fit, 50)); document.addEventListener("focusout", () => setTimeout(fit, 50));
 
 /* The back button closes what is open, then goes back to the desk, and only then leaves the app. */
-export const LAYERS = ["dlg", "addTo", "chosen", "load", "join", "give", "shot", "search", "pics", "old", "exp", "read", "edit", "cover", "invite", "pop", "kin", "tie", "sheet", "drawer", "more", "hunt"];
-const open = () => LAYERS.filter((x) => ui[x] && (x !== "tie" || ui.view === "ties") && (x !== "hunt" || ui.view === "write"));
+export const LAYERS = ["dlg", "tone", "addTo", "chosen", "load", "join", "give", "shot", "search", "pics", "old", "exp", "read", "edit", "cover", "invite", "pop", "kin", "queue", "tie", "sheet", "drawer", "more", "hunt"];
+const open = () => LAYERS.filter((x) => ui[x] && (x !== "tie" || ui.view === "ties") && (x !== "queue" || (ui.view === "watch" && phone() && innerHeight > innerWidth)) && (x !== "hunt" || ui.view === "write"));
 export const shutOne = () => { const k = open()[0]; if (k === "hunt") import("./views/hunt.js").then((m) => m.shutHunt()); if (k) ui[k] = ["hunt", "addTo", "chosen", "dlg", "load", "join", "give", "tie", "exp", "search", "pics"].includes(k) ? null : ""; return !!k; };
 const inside = () => (ui.view === "cast" && ui.char ? "char" : ui.view === "world" && ui.world ? "world" : "");
 const depth = () => open().length + (inside() ? 1 : 0) + (ui.view !== "desk" ? 1 : 0);

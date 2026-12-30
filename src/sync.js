@@ -18,7 +18,7 @@ export const people = () => {
   const l = new Map();
   aware?.getStates().forEach((s, id) => {
     if (id === aware.clientID || !s.me?.pid) return;
-    l.set(s.me.pid, { id, pid: String(s.me.pid), nick: str(s.me.nick, "Someone").slice(0, 30) || "Someone", color: okColor(s.me.color), page: s.me.page, view: s.me.view, chat: s.me.chat, words: s.me.words | 0, tag: s.me.tag, listen: s.listen });
+    l.set(s.me.pid, { id, pid: String(s.me.pid), nick: str(s.me.nick, "Someone").slice(0, 30) || "Someone", color: okColor(s.me.color), page: s.me.page, view: s.me.view, chat: s.me.chat, away: !!s.me.away, words: s.me.words | 0, tag: s.me.tag, listen: s.listen });
   });
   return [...l.values()];
 };
