@@ -59,7 +59,8 @@ export const draw = () => { if (!due) due = requestAnimationFrame(() => { due = 
 
 export const ui = { view: S.view, page: "", proj: "", char: "", charEdit: "", look: "", world: "", dlg: null, pop: "", drawer: false, more: false, note: "", peek: null, find: "", tie: null, shot: "", exp: null, load: null, join: null, give: null, tree: "", fam: "", kin: "" };
 let noteT = 0;
-export const toast = (t) => { ui.note = t; clearTimeout(noteT); noteT = setTimeout(() => { ui.note = ""; draw(); }, 5000); draw(); };
+/* act: [what the button says, what it does] */
+export const toast = (t, act) => { ui.note = t; ui.act = act || null; clearTimeout(noteT); noteT = setTimeout(() => { ui.note = ""; ui.act = null; draw(); }, act ? 10000 : 5000); draw(); };
 export const go = (view, more = {}) => { Object.assign(ui, { view, pop: "", drawer: false, more: false, find: "" }, more); S.view = view; save(); draw(); document.querySelector("#main")?.scrollTo(0, 0); };
 export const ask = (dlg) => { ui.dlg = dlg; ui.pop = ""; draw(); };
 
@@ -87,7 +88,7 @@ export async function openSpace(code) {
   sp?.idb.destroy();
   sp?.doc.destroy();
   const m = (n) => doc.getMap(n);
-  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), times: m("times"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
+  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), times: m("times"), gone: m("gone"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
   hold(sp);
   sp.writers.set(String(doc.clientID), S.pid);
   S.cur = code;
@@ -161,22 +162,35 @@ export const movePage = (id, by) => {
   const o = l.filter((x) => x.id !== id), a = o[j - 1]?.order, b = o[j]?.order;
   put(sp.pages, id, { order: a === undefined ? b - 1000 : b === undefined ? a + 1000 : (a + b) / 2 });
 };
+/* puts sections in front of another one, or at the end */
+export const placePages = (ids, before) => sp.doc.transact(() => {
+  const l = pagesOf(get(sp.pages, ids[0]).proj), go = ids.map((id) => l.find((p) => p.id === id)).filter(Boolean), rest = l.filter((p) => !ids.includes(p.id)), i = before ? rest.findIndex((p) => p.id === before) : rest.length; if (i < 0) return;
+  const a = rest[i - 1]?.order ?? (rest[i]?.order ?? 0) - 1000 * (go.length + 1), b = rest[i]?.order ?? a + 1000 * (go.length + 1), step = (b - a) / (go.length + 1);
+  if (step > 1e-3) return go.forEach((p, k) => put(sp.pages, p.id, { order: a + step * (k + 1) }));
+  /* no room between the two any more */
+  [...rest.slice(0, i), ...go, ...rest.slice(i)].forEach((p, k) => put(sp.pages, p.id, { order: (k + 1) * 1000 }));
+});
 export const pickProject = (id) => { ui.proj = id; ui.page = pagesOf(id).find((p) => p.id === S.last?.[id])?.id || pagesOf(id)[0]?.id || ""; };
 export const pickPage = (id) => { ui.page = id; (S.opened ||= {})[ui.proj] = Date.now(); (S.last ||= {})[ui.proj] = id; save(); };
 /* a short list of all projects in all spaces, so they can be found without opening each space */
 export const index = () => { if (sp) (S.index ||= {})[sp.code] = list(sp.projects).map((p) => ({ id: p.id, title: str(p.title), genre: str(p.genre), cover: str(p.cover), art: p.art === undefined ? undefined : str(p.art), goal: +p.goal || 0, made: p.order || 0, edited: p.edited || p.order || 0, words: words(p.id), n: pagesOf(p.id).length, done: pagesOf(p.id).filter((g) => g.state === "done").length })); };
 export const words = (proj) => pagesOf(proj).filter((p) => p.kind !== "notes").reduce((n, p) => n + (p.words | 0), 0);
 
+/* Deleting moves things to the trash (trash.js): the records as they were, and what others said about them */
 export const drop = (what, id) => sp.doc.transact(() => {
-  const gone = (map, f) => list(map).filter(f).forEach((x) => map.delete(x.id));
-  if (what === "projects") {
-    pagesOf(id).forEach((p) => drop("pages", p.id));
-    gone(sp.looks, (x) => x.proj === id); gone(sp.times, (x) => x.proj === id);
-    list(sp.world).filter((x) => x.proj === id).forEach((x) => put(sp.world, x.id, { proj: "" }));
-  }
-  if (what === "cast") { gone(sp.looks, (x) => x.char === id); gone(sp.ties, (x) => x.a === id || x.b === id); }
-  if (what === "cast" || what === "world" || what === "projects") gone(sp.media, (x) => x.owner === id);
-  if (what === "pages") { gone(sp.snaps, (x) => x.page === id); const l = list(sp.notes).filter((x) => x.page === id).map((x) => x.id); gone(sp.notes, (x) => l.includes(x.id) || l.includes(x.to)); list(sp.times).filter((x) => x.page === id).forEach((x) => put(sp.times, x.id, { page: "" })); }
-  sp[what].delete(id);
+  const me = get(sp[what], id); if (!me) return; const recs = [], was = [];
+  const out = (name, x) => { const { id: k, ...o } = x; recs.push([name, k, o]); sp[name].delete(k); }, gone = (name, f) => list(sp[name]).filter(f).forEach((x) => out(name, x)), clear = (name, x, k) => { was.push([name, x.id, k, x[k]]); put(sp[name], x.id, { [k]: "" }); };
+  const page = (p, whole) => {
+    /* of a whole project only the versions saved by hand and the newest one are kept, or it would get very big */
+    const s = list(sp.snaps).filter((x) => x.page === p.id).sort((a, b) => b.at - a.at), top = s.find((x) => x.auto); s.forEach((x) => (whole || !x.auto || x === top ? out("snaps", x) : sp.snaps.delete(x.id)));
+    const l = list(sp.notes).filter((x) => x.page === p.id).map((x) => x.id); gone("notes", (x) => l.includes(x.id) || l.includes(x.to));
+    list(sp.times).filter((x) => x.page === p.id).forEach((x) => clear("times", x, "page")); out("pages", p);
+  };
+  const n = what === "projects" ? pagesOf(id).length : 0;
+  if (what === "projects") { pagesOf(id).forEach((p) => page(p)); gone("looks", (x) => x.proj === id); gone("times", (x) => x.proj === id); list(sp.world).filter((x) => x.proj === id).forEach((x) => clear("world", x, "proj")); }
+  if (what === "cast") { gone("looks", (x) => x.char === id); gone("ties", (x) => x.a === id || x.b === id); }
+  if (what === "cast" || what === "world" || what === "projects") gone("media", (x) => x.owner === id);
+  if (what === "pages") page(me, true); else out(what, me);
+  put(sp.gone, `${what}|${id}`, { what, ref: id, name: str(me.title || me.name || me.cap) || (what === "media" ? "Photo" : "Untitled"), by: str(S.nick), at: Date.now(), n, recs, was });
 });
 export const later = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };

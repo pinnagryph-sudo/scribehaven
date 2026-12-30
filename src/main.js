@@ -34,6 +34,9 @@ import { toneBox } from "./views/tone.js";
 import { chosenMenu, addBox } from "./views/chosen.js";
 import { coverBox } from "./views/cover.js";
 import { openHunt } from "./views/hunt.js";
+import { binBox } from "./views/bin.js";
+import { openSwap, swapBox } from "./views/swap.js";
+import { sweep } from "./trash.js";
 import { canPop } from "./out.js";
 import { U, update, later, offered, installer, begin as beginUpdates, alive } from "./update.js";
 import { goTo, place } from "./where.js";
@@ -125,7 +128,7 @@ function paint() {
   document.body.className = [document.body.classList.contains("video") && "video", foc && "focus", showSide && "with-side", P.t && "with-dock"].filter(Boolean).join(" ");
   render(html`<div class="app">${top()}<nav class="rail" aria-label="Main">${GROUPED.map(([n, l]) => html`<ul aria-label=${n || "More"}>${n ? html`<li class="rail-h" aria-hidden="true">${n}</li>` : ""}${l.map(nav)}</ul>`)}</nav><main id="main" class=${ui.view}>${view()}</main>${showSide ? side() : ""}${dock()}
     <nav class=${"tabs-bottom" + (inBar().includes("ties") ? " long" : "")} aria-label="Main"><ul>${inBar().map(nav)}<li><button type="button" aria-expanded=${String(!!ui.more)} aria-current=${inBar().includes(ui.view) ? nothing : "true"} @click=${() => { ui.more = !ui.more; draw(); }}>${icon("dots-three")}<span>More</span></button></li></ul>${ui.more ? html`<ul class="more-list">${notInBar().map(nav)}<li class="own-bar"><button type="button" @click=${() => { ui.more = false; ui.bar = true; draw(); }}>${icon("sliders-horizontal")}<span>Change this bar</span></button></li></ul>` : ""}</nav></div>
-    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${momentBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${barBox()}${remarkBox()}${remarkTip()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}</div>`, root);
+    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${momentBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${binBox()}${swapBox()}${barBox()}${remarkBox()}${remarkTip()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}${ui.note && ui.act ? html`<button type="button" @click=${() => { const [, f] = ui.act; ui.note = ""; ui.act = null; f(); draw(); }}>${ui.act[0]}</button>` : ""}</div>`, root);
   settle(); place(); perch();
   /* a dialog that just opened gets the focus, and gives it back */
   const d = [...root.querySelectorAll("[role=dialog]")].at(-1), k = d ? d.getAttribute("aria-label") : "";
@@ -134,7 +137,7 @@ function paint() {
 let before = null;
 onDraw(paint);
 onSpace({
-  open() { start(); watch(); tellMe(); listen(); hearRemarks(); sp.notes.observeDeep(() => paintTalk()); sp.people.observeDeep(() => { tellApart(); if (S.who) repaint(); }); sp.given.observe(news); },
+  open() { sweep(); start(); watch(); tellMe(); listen(); hearRemarks(); sp.notes.observeDeep(() => paintTalk()); sp.people.observeDeep(() => { tellApart(); if (S.who) repaint(); }); sp.given.observe(news); },
   close() { close(); if (sp) { index(); save(); leaveSpace(); stop(); } },
 });
 async function begin() {
@@ -157,6 +160,7 @@ addEventListener("keydown", (e) => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); ui.search = ui.search ? null : { q: "" }; draw(); }
   if (mod && e.key.toLowerCase() === "f" && ui.view === "write" && !document.querySelector("[role=dialog]")) { e.preventDefault(); openHunt(); }
+  if (mod && e.key.toLowerCase() === "h" && ui.view === "write" && !document.querySelector("[role=dialog]")) { e.preventDefault(); openSwap(ui.hunt?.q); }
   if (mod && e.key === "\\") { e.preventDefault(); flipSide(); }
   if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); toast("Everything is saved while you type."); }
   if (e.key === "Escape") { if (shutOne()) e.preventDefault(); else if (ui.cinema) ui.cinema = false; else if (S.focus) { S.focus = false; save(); } draw(); }

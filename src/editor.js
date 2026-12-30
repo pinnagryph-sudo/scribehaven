@@ -138,7 +138,7 @@ const refresh = later(() => ed && ed.view.dispatch(ed.state.tr.setMeta(nameKey, 
 export const knownAs = (t) => { learnNames(); return find(t.trim()); };
 
 /* ---- finding words in the text. Straight and curly quotes count as the same ---- */
-const fold = (s) => { const l = s.toLowerCase(); return (l.length === s.length ? l : s).replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, " "); };
+export const fold = (s, caps) => { const l = caps ? s : s.toLowerCase(); return (l.length === s.length ? l : s).replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, " "); };
 const times = (t, q) => { let n = 0; for (let i = t.indexOf(q); i >= 0; i = t.indexOf(q, i + q.length)) n++; return n; };
 const huntKey = new PluginKey("hunt"), NONE = { q: "", i: 0, l: [], d: DecorationSet.empty };
 const mark = (doc, q, i, l) => ({ q, i, l, d: DecorationSet.create(doc, l.map(([a, b], k) => Decoration.inline(a, b, { class: k === i ? "hit now" : "hit" }))) });
