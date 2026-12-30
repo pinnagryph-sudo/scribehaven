@@ -32,6 +32,8 @@ const write = () => {
   clearTimeout(saveT); saveT = 0;
   const now = pieces(S), mine = Object.keys(now).filter((k) => now[k] !== base[k] && now[k] !== undefined); if (!mine.length) return;
   const o = { ...S, ...LS.get() }; for (const k of mine) o[k] = S[k]; for (const k in base) if (!(k in now)) delete o[k];
+  /* the editing check is something one opens, not a place to start in */
+  if (o.sideTab === "check") o.sideTab = "cast";
   o.saved = S.saved = Math.max(Date.now(), (S.saved || 0) + 1); for (const k of mine) base[k] = now[k];
   const t = JSON.stringify(o); LS.set(t); second(t);
 };

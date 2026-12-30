@@ -175,7 +175,7 @@ const mark = (doc, q, i, l) => ({ q, i, l, d: DecorationSet.create(doc, l.map(([
 const seekIn = (doc, q) => { const l = [], w = fold(q); if (w) doc.descendants((n, pos) => { if (!n.isTextblock) return true; let t = ""; n.forEach((c) => { t += c.isText ? c.text : "\ufffc".repeat(c.nodeSize); }); t = fold(t); for (let i = t.indexOf(w); i >= 0; i = t.indexOf(w, i + w.length)) l.push([pos + 1 + i, pos + 1 + i + w.length]); return false; }); return l; };
 const Hunt = Extension.create({ name: "hunt", addProseMirrorPlugins: () => [new Plugin({ key: huntKey, state: { init: () => NONE, apply: (tr, old) => { const m = tr.getMeta(huntKey); if (m) return m; if (!tr.docChanged || !old.q) return old; const l = seekIn(tr.doc, old.q); return mark(tr.doc, old.q, Math.min(old.i, Math.max(0, l.length - 1)), l); } }, props: { decorations: (s) => huntKey.getState(s).d } })] });
 export const hunted = () => (ed ? huntKey.getState(ed.state) : NONE) || NONE;
-const showHit = () => requestAnimationFrame(() => { const e = document.querySelector(".ink .hit.now"), box = document.querySelector("#paper"); if (!e || !box) return; const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(); if (r.top < b.top + 60 || r.bottom > b.bottom - 90) box.scrollTop += r.top - b.top - b.height * 0.35; });
+const showHit = (c = ".hit.now") => requestAnimationFrame(() => { const e = document.querySelector(".ink " + c), box = document.querySelector("#paper"); if (!e || !box) return; const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(); if (r.top < b.top + 60 || r.bottom > b.bottom - 90) box.scrollTop += r.top - b.top - b.height * 0.35; });
 const setHunt = (s) => { ed.view.dispatch(ed.state.tr.setMeta(huntKey, s).setMeta("addToHistory", false)); showHit(); draw(); };
 /* starts at the cursor, like everywhere else */
 export const hunt = (q) => { if (!ed) return; const doc = ed.state.doc, l = seekIn(doc, q), at = l.findIndex(([, b]) => b >= ed.state.selection.from); setHunt(mark(doc, q, Math.max(0, at), l)); };
@@ -184,6 +184,23 @@ export const huntStep = (n) => { const h = hunted(); if (h.l.length) setHunt(mar
 export const huntEnd = (stay) => { if (!ed) return; const h = hunted(), at = h.l[h.i]; if (h.q) ed.view.dispatch(ed.state.tr.setMeta(huntKey, NONE).setMeta("addToHistory", false)); if (at && stay) { ed.commands.setTextSelection({ from: at[0], to: at[1] }); ed.view.focus(); } };
 /* how often it is in the other sections */
 export const huntOthers = (l, q) => { const w = fold(q); return w ? l.map((p) => [p, times(fold(plain(jsonOf(p.id))), w)]).filter(([, n]) => n) : []; };
+
+/* ---- the editing check: the places it found are marked, and move along with the text ---- */
+export const onText = new Set();
+const checkKey = new PluginKey("check"), NIL = { l: [], i: 0, d: DecorationSet.empty };
+const places = (doc, l, i) => { l = l.filter((s) => s.a < s.b && s.b <= doc.content.size); i = Math.max(0, Math.min(i, l.length - 1)); return { l, i, d: DecorationSet.create(doc, l.map((s, k) => Decoration.inline(s.a, s.b, { class: k === i ? "chk now" : "chk" }))) }; };
+const Check = Extension.create({ name: "check", addProseMirrorPlugins: () => [new Plugin({ key: checkKey, state: { init: () => NIL, apply: (tr, old) => tr.getMeta(checkKey) || (tr.docChanged && old.l.length ? places(tr.doc, old.l.map((s) => ({ ...s, a: tr.mapping.map(s.a, 1), b: tr.mapping.map(s.b, -1) })), old.i) : old) }, props: { decorations: (s) => checkKey.getState(s).d } })] });
+export const marked = () => (ed ? checkKey.getState(ed.state) : NIL) || NIL;
+const setCheck = (s, go) => { ed.view.dispatch(ed.state.tr.setMeta(checkKey, s).setMeta("addToHistory", false)); if (go) showHit(".chk.now"); };
+export const setMarks = (l, i, go) => { if (ed) setCheck(places(ed.state.doc, l, i), go); };
+export const stepMarks = (n) => { const m = marked(); if (m.l.length) { setMarks(m.l, (m.i + n + m.l.length) % m.l.length, true); draw(); } };
+export const endMarks = (stay) => { if (!ed) return; const m = marked(), s = m.l[m.i]; if (!m.l.length) return; setCheck(NIL); if (stay && s) { ed.commands.setTextSelection({ from: s.a, to: s.b }); ed.view.focus(); } };
+/* only when the words are still the ones that were found */
+export const fixMark = () => { const s = marked().l[marked().i]; if (s?.fix === undefined || between(ed.state.doc, s.a, s.b) !== s.was) return; const undo = () => yUndoPluginKey.getState(ed.state)?.undoManager; undo()?.stopCapturing(); ed.view.dispatch(ed.state.tr.insertText(s.fix, s.a, s.b)); undo()?.stopCapturing(); };
+/* every paragraph with where it starts. Line breaks and photos count as one letter, so the places stay right */
+export const blocksNow = () => { const l = []; ed.state.doc.descendants((n, pos) => { if (!n.isTextblock) return true; let t = ""; n.forEach((c) => { t += c.isText ? c.text : "\n".repeat(c.nodeSize); }); l.push({ t, from: pos + 1, head: n.type.name !== "paragraph" }); return false; }); return l; };
+export const blocksOf = (id) => { const l = [], go = (n) => { if (/^(paragraph|heading|codeBlock)$/.test(n.type)) l.push({ t: (n.content || []).map((c) => (c.type === "text" ? c.text : "\n")).join(""), from: 0, id, head: n.type !== "paragraph" }); else (n.content || []).forEach(go); }; go(jsonOf(id)); return l; };
+export const nameNow = (w) => !!known.get(flat(w));
 
 /* ---- who wrote what. Yjs already remembers it for every letter, so nothing has to be added to the text ---- */
 function authors() {
@@ -279,10 +296,10 @@ export function mount(el, id) {
         const c = document.createElement("span"), l = document.createElement("span"), col = okColor(u.color);
         c.className = "caret fresh"; c.dataset.id = u.id; c.style.borderColor = col; c.style.setProperty("--c", col); l.className = "caret-name"; l.style.background = col; l.textContent = str(u.name, "Someone").slice(0, 30); c.append(l); return c;
       }, selectionRender: (u) => ({ style: `background:color-mix(in srgb, ${okColor(u.color)} 28%, transparent)` }) }),
-      Names, Who, Hunt, Talk,
+      Names, Who, Hunt, Check, Talk,
     ]),
     onSelectionUpdate: draw,
-    onTransaction: ({ transaction: t }) => { if (t.docChanged || t.storedMarksSet) draw(); tally(t); if (t.docChanged && (S.who || ui.news)) paintWho(); },
+    onTransaction: ({ transaction: t }) => { if (t.docChanged || t.storedMarksSet) draw(); tally(t); if (t.docChanged && (S.who || ui.news)) paintWho(); if (t.docChanged) for (const f of onText) f(); },
     onUpdate: ({ editor, transaction: t }) => { if (!t.getMeta("y-sync$")) { unsaved = true; typed(id, editor); } },
   });
   tell({ page: id });
@@ -291,6 +308,7 @@ export function mount(el, id) {
   if (S.who || ui.news) paintWho();
   paintTalk();
   if (ui.hunt?.q) hunt(ui.hunt.q);
+  for (const f of onText) f();
 }
 /* the story keeps older versions of itself: one when a page is opened, then every ten minutes of writing */
 export const version = (id, why) => {
