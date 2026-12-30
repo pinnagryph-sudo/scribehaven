@@ -87,7 +87,7 @@ export async function openSpace(code) {
   sp?.idb.destroy();
   sp?.doc.destroy();
   const m = (n) => doc.getMap(n);
-  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
+  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
   hold(sp);
   sp.writers.set(String(doc.clientID), S.pid);
   S.cur = code;
@@ -176,7 +176,7 @@ export const drop = (what, id) => sp.doc.transact(() => {
   }
   if (what === "cast") { gone(sp.looks, (x) => x.char === id); gone(sp.ties, (x) => x.a === id || x.b === id); }
   if (what === "cast" || what === "world" || what === "projects") gone(sp.media, (x) => x.owner === id);
-  if (what === "pages") gone(sp.snaps, (x) => x.page === id);
+  if (what === "pages") { gone(sp.snaps, (x) => x.page === id); const l = list(sp.notes).filter((x) => x.page === id).map((x) => x.id); gone(sp.notes, (x) => l.includes(x.id) || l.includes(x.to)); }
   sp[what].delete(id);
 });
 export const later = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };

@@ -17,7 +17,7 @@ export const tellMe = () => { const p = get(sp.people, S.pid); if (S.nick && (p?
 export const folk = () => { const here = people(); return list(sp.people).map((p) => ({ pid: p.id, nick: str(p.nick, "Someone").slice(0, 30), color: okColor(p.color), here: p.id === S.pid || here.some((h) => h.pid === p.id) })); };
 export const others = () => folk().filter((p) => p.pid !== S.pid);
 /* somebody may be here twice, on a computer and on a phone. That is one person to nudge, and all their devices ring */
-const like = (n) => str(n).trim().toLowerCase(), isMe = (pid) => pid === S.pid || (like(get(sp.people, pid)?.nick) === like(S.nick) && !!S.nick);
+const like = (n) => str(n).trim().toLowerCase(); export const isMe = (pid) => pid === S.pid || (like(get(sp.people, pid)?.nick) === like(S.nick) && !!S.nick);
 export const mates = () => { const m = new Map(); for (const p of others()) { const k = like(p.nick), o = m.get(k); if (k !== like(S.nick) && (!o || (p.here && !o.here))) m.set(k, p); } return [...m.values()]; };
 export const myTurn = () => { const w = sp.now.get("turn"); return !!w && isMe(w); };
 /* the sound of a nudge: the one of the section it is about, else that of the story, else one's own */

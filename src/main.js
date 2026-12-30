@@ -5,7 +5,7 @@ import { S, sp, ui, info, save, draw, onDraw, onSpace, onOther, go, openSpace, n
 import { Net } from "./net.js";
 import { start, stop, people, link, onAware, tell } from "./sync.js";
 import { wear } from "./themes.js";
-import { learnNames, repaint, jsonOf, plain, close } from "./editor.js";
+import { learnNames, repaint, jsonOf, plain, close, paintTalk } from "./editor.js";
 import { listen, tellMe, tellApart, unread, me } from "./people.js";
 import { popOut, P, toggle, step, seek, quit, volume, now, clock, leaveSpace, together, listeners } from "./music.js";
 import { addFiles, isPic, download } from "./media.js";
@@ -21,6 +21,9 @@ import { glossary, terms, openTerm, ready as warmGlossary } from "./views/glossa
 import { NAME } from "./name.js";
 import { photos, lightbox, music, settings, setMe, pace } from "./views/more.js";
 import { side } from "./views/side.js";
+import { remarkBox, remarkTip } from "./views/talk.js";
+import { hearRemarks, newRemarks } from "./remarks.js";
+import { visit } from "./since.js";
 import "./fonts.js";
 import { mail, site, setSite, look, watch, app } from "./mailbox.js";
 import { phone, track, shutOne, perch } from "./phone.js";
@@ -39,7 +42,7 @@ const VIEWS = Object.fromEntries(Object.entries({ desk, library, write, cast, ti
 const nav = (k) => html`<li><button type="button" aria-current=${ui.view === k ? "page" : nothing} @click=${() => { go(k, k === "cast" ? { char: "", look: "" } : k === "world" ? { world: "" } : k === "prompts" ? { sparks: false } : {}); ui.sheet = false; }}>${icon(VIEWS[k][2])}<span>${VIEWS[k][1]}</span></button></li>`;
 const openSide = (t) => { if (t) S.sideTab = t; if (phone()) ui.sheet = true; else { S.side = true; ui.sideAsk = true; } save(); draw(); };
 /* the side stays away while there is nothing to show in it, unless someone asks for it */
-const sideOn = () => S.side && (ui.sideAsk || !!(sp.cast.size || sp.world.size || sp.media.size || sp.chat.length || people().length || (ui.proj && text("project-" + ui.proj, "notes").length)));
+const sideOn = () => S.side && (ui.sideAsk || !!(sp.cast.size || sp.world.size || sp.media.size || sp.chat.length || sp.notes.size || people().length || (ui.proj && text("project-" + ui.proj, "notes").length)));
 const flipSide = () => { S.side = ui.sideAsk = !sideOn(); S.focus = ui.cinema = false; save(); draw(); };
 
 const top = () => { const here = people(), i = info(), n = unread(); return html`<header class=${"top" + (here.length ? " met" : "") + (here.length > 1 ? " many" : "")}>
@@ -120,7 +123,7 @@ function paint() {
   document.body.className = [document.body.classList.contains("video") && "video", foc && "focus", showSide && "with-side", P.t && "with-dock"].filter(Boolean).join(" ");
   render(html`<div class="app">${top()}<nav class="rail" aria-label="Main"><ul>${Object.keys(VIEWS).map(nav)}</ul></nav><main id="main" class=${ui.view}>${view()}</main>${showSide ? side() : ""}${dock()}
     <nav class=${"tabs-bottom" + (inBar().includes("ties") ? " long" : "")} aria-label="Main"><ul>${inBar().map(nav)}<li><button type="button" aria-expanded=${String(!!ui.more)} aria-current=${inBar().includes(ui.view) ? nothing : "true"} @click=${() => { ui.more = !ui.more; draw(); }}>${icon("dots-three")}<span>More</span></button></li></ul>${ui.more ? html`<ul class="more-list">${notInBar().map(nav)}<li class="own-bar"><button type="button" @click=${() => { ui.more = false; ui.bar = true; draw(); }}>${icon("sliders-horizontal")}<span>Change this bar</span></button></li></ul>` : ""}</nav></div>
-    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${barBox()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}</div>`, root);
+    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${barBox()}${remarkBox()}${remarkTip()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}</div>`, root);
   settle(); place(); perch();
   /* a dialog that just opened gets the focus, and gives it back */
   const d = [...root.querySelectorAll("[role=dialog]")].at(-1), k = d ? d.getAttribute("aria-label") : "";
@@ -129,7 +132,7 @@ function paint() {
 let before = null;
 onDraw(paint);
 onSpace({
-  open() { start(); watch(); tellMe(); listen(); sp.people.observeDeep(() => { tellApart(); if (S.who) repaint(); }); sp.given.observe(news); },
+  open() { start(); watch(); tellMe(); listen(); hearRemarks(); sp.notes.observeDeep(() => paintTalk()); sp.people.observeDeep(() => { tellApart(); if (S.who) repaint(); }); sp.given.observe(news); },
   close() { close(); if (sp) { index(); save(); leaveSpace(); stop(); } },
 });
 async function begin() {
@@ -141,7 +144,7 @@ async function begin() {
 /* away: the app isn't in view, or nobody has touched it for two minutes. Then messages also go to the phone */
 let lastSeen = "", touched = Date.now();
 for (const k of ["pointerdown", "keydown", "wheel", "touchmove", "pointermove"]) addEventListener(k, () => { touched = Date.now(); }, { capture: true, passive: true });
-const present = () => { if (!ready) return; const away = document.hidden || Date.now() - touched > 120000, k = ui.view + ui.page + away; if (k !== lastSeen) { lastSeen = k; tell({ away }); } };
+const present = () => { if (!ready) return; const away = document.hidden || Date.now() - touched > 120000, k = ui.view + ui.page + away; if (k !== lastSeen) { lastSeen = k; tell({ away }); } visit(away); };
 setInterval(present, 400); document.addEventListener("visibilitychange", () => { if (!document.hidden) touched = Date.now(); present(); });
 setInterval(() => ready && draw(), 30000);
 addEventListener("hashchange", () => { if (ready) wanted(); const c = /join=([a-z0-9]{14})/.exec(location.hash)?.[1]; if (c) { pending = c; if (S.nick) begin(); else paint(); } });

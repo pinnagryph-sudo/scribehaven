@@ -3,6 +3,7 @@ import { ref } from "lit-html/directives/ref.js";
 import { keyed } from "lit-html/directives/keyed.js";
 import { S, sp, ui, save, draw, get, put, list, pagesOf, addPage, movePage, pickPage, pickProject, drop, words, ask, today, str, okColor, toast } from "../store.js";
 import { phone } from "../phone.js";
+import { newsBar } from "./talk.js";
 import { goTo, toEnd, toStart } from "../where.js";
 import { huntBar, openHunt, shutHunt } from "./hunt.js";
 import { mates, myTurn, soundOf } from "../people.js";
@@ -223,7 +224,7 @@ export const write = () => {
   return html`<div class=${classMap({ write: true, open: S.outline && !S.focus, drawer: ui.drawer })}>
     ${S.focus && !ui.drawer ? "" : outline()}${ui.drawer && phone() ? html`<button type="button" class="shade" aria-label="Close the sections" @click=${() => { ui.drawer = false; draw(); }}></button>` : ""}
     <div class=${"stage" + (ui.styling && phone() ? " styling" : "")} style=${backCss()}>
-      ${p ? html`${bar()}${huntBar()}<div class="scroll" id="paper"><article class=${"sheet" + (l.cap ? " cap" : "")} style=${dress}>${ribbon()}
+      ${p ? html`${bar()}${huntBar()}${newsBar()}<div class="scroll" id="paper"><article class=${"sheet" + (l.cap ? " cap" : "")} style=${dress}>${ribbon()}
         <input class="title" aria-label="Title of this section" placeholder="Title" .value=${live(str(p.title))} @input=${(e) => put(sp.pages, p.id, { title: e.target.value.slice(0, 160) })} />
         ${keyed(p.id + sp.code, html`<div class="host" ${hostFor(p.id + sp.code)}></div>`)}${ending(p)}</article></div><div id="spots"><div class="ups"></div><div class="downs"></div><div class="ends">${ib("arrow-line-up", "Go to the start", toStart, { k: "to-up", hold: true })}${ib("arrow-line-down", "Go to the end", () => toEnd(), { k: "to-down", hold: true })}</div></div>
       <footer class="foot">

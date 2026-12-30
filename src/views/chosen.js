@@ -4,6 +4,7 @@ import { S, sp, ui, save, draw, list, get, put, add, str, text, toast, hue } fro
 import { ed, knownAs, learnNames, repaint, cmd } from "../editor.js";
 import { phone } from "../phone.js";
 import { openHunt } from "./hunt.js";
+import { startRemark } from "./talk.js";
 
 const FIELDS = [["nicks", "Another name for them"], ["notes", "Notes"], ["look", "Looks"], ["personality", "Personality"], ["voice", "Voice"], ["wants", "Wants"], ["fears", "Fears"], ["secret", "Secret"], ["flaw", "Flaw"], ["quirk", "Habit"], ["role", "Role"]];
 const words = () => { if (!ed || ed.state.selection.empty) return ""; const { from, to } = ed.state.selection; return ed.state.doc.textBetween(from, to, "\n", " ").trim(); };
@@ -37,8 +38,8 @@ export const chosenMenu = () => {
   const n = nameIn(c.t), k = n && knownAs(n), who = k?.kind === "cast" && get(sp.cast, k.id), house = k?.kind === "house" && k.id.replace("~", ""), go = (f) => () => { ui.chosen = null; f(); draw(); };
   const item = (i, label, f) => html`<button type="button" role="menuitem" @mousedown=${(e) => e.preventDefault()} @click=${go(f)}>${icon(i)}<span>${label}</span></button>`;
   const mine = html`${who ? item("user", `Show ${short(str(who.name) || n)}`, () => show(who.id)) : house ? html`${item("users-three", c.touch ? `All ${short(house)}` : `Show everyone ${k.id[0] === "~" ? "called" : "named"} ${short(house)}`, () => show(k.id, "house"))}${c.touch ? "" : item("user-plus", `New character “${short(n)}”`, () => create(n, k.id[0] === "~" ? {} : { first: "", last: n }))}` : n && !k ? item("user-plus", c.touch ? "New character" : `New character “${short(n)}”`, () => create(n)) : ""}${list(sp.cast).length ? item("users-three", c.touch ? "Add to…" : "Add to a character…", () => { ui.addTo = { t: c.t, n, key: n && !k ? "nicks" : "notes", id: who?.id || "", q: "" }; }) : ""}`;
-  if (c.touch) return html`<div class="chosen touch" role="menu" aria-label="Chosen words" style=${`top:${c.y}px;left:${Math.max(160, Math.min(innerWidth - 160, c.x))}px`}>${mine}</div>`;
-  return html`<div class="chosen" role="menu" aria-label="Chosen words" style=${`left:${Math.min(c.x, innerWidth - 290)}px;top:${Math.min(c.y, innerHeight - 270)}px`}>${mine}<hr />
+  if (c.touch) return html`<div class="chosen touch" role="menu" aria-label="Chosen words" style=${`top:${c.y}px;left:${Math.max(190, Math.min(innerWidth - 190, c.x))}px`}>${item("chat-text", "Comment", startRemark)}${mine}</div>`;
+  return html`<div class="chosen" role="menu" aria-label="Chosen words" style=${`left:${Math.min(c.x, innerWidth - 290)}px;top:${Math.min(c.y, innerHeight - 270)}px`}>${item("chat-text", "Comment", startRemark)}${mine}<hr />
     ${item("copy", "Copy", () => document.execCommand("copy"))}${item("eraser", "Cut", () => document.execCommand("cut"))}${item("note-pencil", "Paste", paste)}${n ? item("magnifying-glass", `Find “${short(n)}”`, () => openHunt(n)) : ""}</div>`;
 };
 export const addBox = () => {

@@ -5,6 +5,7 @@ import { people, link, connect } from "../sync.js";
 import { urlOf, addFiles } from "../media.js";
 import { daily, say, genreList, genreName, ready } from "../content/prompts.js";
 import { importFiles, startJoin } from "./gather.js";
+import { sinceCard } from "./talk.js";
 import { backup } from "../bring.js";
 import { whose } from "../people.js";
 import { soundPick } from "./write.js";
@@ -67,6 +68,7 @@ export const desk = () => {
     ${/* one card at a time, and the backup comes first */ safeCard() || (couldInstall() && !S.noInstall ? "" : toneCard())}
     <header class="hello"><div><h1>${i.name}</h1><p>Hi ${S.nick}. ${i.open ? (here.length ? `${here.map((p) => p.nick).join(", ")} ${here.length > 1 ? "are" : "is"} here with you.` : (!mail.on && link.why) || "Shared. Nobody else is here at the moment.") : loses.now ? "Private." : "Private. Saved only on this device."}${w && here.length ? ` It's ${w.pid === S.pid ? "your" : w.nick + "'s"} turn.` : ""}</p></div>
       <div class="row">${last ? btn(blank ? "Start writing" : `Go on with “${last.title || "Untitled"}”`, () => go("write"), { k: "main", i: "pencil-line" }) : ""}${btn(i.open ? "Invite someone" : "Write with someone", share, { i: "user-plus" })}</div></header>
+    ${sinceCard()}
     <section><div class="row"><h2>Projects</h2><span class="gap"></span>${btn("See all", () => go("library"), { k: "quiet" })}${btn("Import files", () => importFiles(), { i: "upload-simple", k: "quiet wide" })}${btn("New project", newProject, { i: "plus", k: "quiet" })}</div>${l.length ? html`<ul class="shelf">${l.map((p) => card(p))}</ul>` : sp.projects.size ? html`<p>Everything so far is in the next section.</p>` : html`<p>No projects yet.</p>`}</section>${givenList(card)}
     <div class="two"><section class="today"><h2>Today</h2><p class="big">${num(t)} <small>of ${num(S.goal)} words</small></p><div class="meter"><i style=${`width:${Math.min(100, (t / S.goal) * 100)}%`}></i></div><p>${streak() > 1 ? `You've written ${streak()} days in a row.` : t ? "A good start." : "Nothing written today yet."}</p></section>
     <section class="spark"><h2>Today's prompt</h2><p>${d ? say(d) : "One moment…"}</p><div class="row">${btn("Write it", () => useSpark(say(d), genreName(d.genre)), { k: "main", off: !d })}${btn("More prompts", () => go("prompts"), { k: "quiet" })}</div></section></div>

@@ -7,8 +7,8 @@ import { give, askAgain } from "./media.js";
 
 export let aware = null;
 export const link = { state: "off", why: "", n: 0 };
-const b64 = (u) => { let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
-const raw = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export const b64 = (u) => { let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+export const raw = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const seats = new Map(); /* connection -> the writers that came through it */
 const clocks = new Map(); /* connection -> how far their clock is from ours */
 const watchers = new Set();

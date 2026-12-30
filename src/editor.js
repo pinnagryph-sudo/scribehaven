@@ -10,7 +10,9 @@ import Highlight from "@tiptap/extension-highlight";
 import { Placeholder } from "@tiptap/extensions";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { yXmlFragmentToProsemirrorJSON } from "@tiptap/y-tiptap";
+import { yXmlFragmentToProsemirrorJSON, ySyncPluginKey, absolutePositionToRelativePosition as relOf, relativePositionToAbsolutePosition as absOf } from "@tiptap/y-tiptap";
+import { remarks } from "./remarks.js";
+import { newer } from "./since.js";
 import * as Y from "yjs";
 import { S, sp, ui, ask, save, list, get, put, draw, okColor, later, today, str, uid, addPage } from "./store.js";
 import { aware, tell } from "./sync.js";
@@ -102,6 +104,22 @@ export function learnNames() {
 /* two last names with a hyphen between them are a double name. Last names need their capital letter, so “a long way” isn't Mr Long */
 const find = (word) => { const k = flat(word), i = k.indexOf("-"), v = known.get(k) || (i > 0 && [...k].some((c, j) => c === "-" && pairs.has(k.slice(0, j)) && pairs.has(k.slice(j + 1))) ? { kind: "house", id: word } : null); return v?.kind === "house" && word[0] !== word[0].toUpperCase() && v.id.replace("~", "")[0] === v.id.replace("~", "")[0].toUpperCase() ? null : v; };
 export const whoIsIn = (id) => { const s = new Set(); if (rx && id) for (const m of plain(jsonOf(id)).matchAll(rx)) { const v = find(m[1]); if (v && v.kind !== "house") s.add(v.id); } return s; };
+/* ---- comments: the words they are about are marked ---- */
+const talkKey = new PluginKey("remarks"), bind = (st) => ySyncPluginKey.getState(st)?.binding;
+/* where a comment is now. When its place got lost, because the text was put back or moved to another chapter, the same words are looked for */
+const placeOf = (n, st, doc = st.doc) => {
+  const b = bind(st), f = frag(open);
+  try { if (n.a && b) { const [x, y] = [n.a, n.b].map((r) => absOf(sp.doc, f, Y.createRelativePositionFromJSON(JSON.parse(r)), b.mapping)); if (x !== null && y !== null && y > x && y <= doc.content.size) return [x, y]; } } catch {}
+  return seekIn(doc, str(n.q).split("\n")[0])[0] || null;
+};
+const talks = (st, doc) => DecorationSet.create(doc, remarks(open).flatMap((n) => { const p = placeOf(n, st, doc); return p ? [Decoration.inline(p[0], p[1], { class: "remark" + (ui.talk === n.id ? " on" : ""), "data-note": n.id })] : []; }));
+const Talk = Extension.create({ name: "remarks", addProseMirrorPlugins: () => [new Plugin({ key: talkKey, state: { init: () => DecorationSet.empty, apply: (tr, old, was, now) => { if (!tr.getMeta(talkKey) && !(tr.docChanged && tr.getMeta("y-sync$"))) return tr.docChanged ? old.map(tr.mapping, tr.doc) : old; try { return talks(was, tr.doc); } catch { return old.map(tr.mapping, tr.doc); } } }, props: { decorations: (s) => talkKey.getState(s) } })] });
+export const paintTalk = later(() => { if (ed) ed.view.dispatch(ed.state.tr.setMeta(talkKey, true).setMeta("addToHistory", false)); }, 60);
+/* the chosen words, as a place that stays right while others write */
+export const placeNow = () => { if (!ed || ed.state.selection.empty) return null; const { from, to } = ed.state.selection, b = bind(ed.state), f = frag(open), r = (p) => JSON.stringify(Y.relativePositionToJSON(relOf(p, f, b.mapping))); return { page: open, q: ed.state.doc.textBetween(from, to, "\n", " ").trim().slice(0, 600), a: r(from), b: r(to) }; };
+/* the comments of this section from top to bottom, each with whether its words are still there */
+export const inOrder = (l) => l.map((n) => ({ n, p: ed && n.page === open ? placeOf(n, ed.state) : null })).sort((x, y) => (x.p?.[0] ?? 1e9) - (y.p?.[0] ?? 1e9) || x.n.at - y.n.at);
+
 const nameKey = new PluginKey("names"), whoKey = new PluginKey("who");
 const names = (doc) => {
   const d = [];
@@ -111,7 +129,7 @@ const names = (doc) => {
 const Names = Extension.create({ name: "names", addProseMirrorPlugins: () => [new Plugin({
   key: nameKey,
   state: { init: (_, s) => names(s.doc), apply: (tr, old) => (tr.getMeta(nameKey) ? names(tr.doc) : tr.docChanged ? old.map(tr.mapping, tr.doc) : old) },
-  props: { decorations: (s) => nameKey.getState(s), handleClick: (_, __, e) => { const p = e.target.closest?.("[data-pic]"); if (p) { ui.shot = p.dataset.pic; draw(); return false; } const k = e.target.closest?.(".known"); if (k) { ui.peek = { kind: k.dataset.kind, id: k.dataset.id }; S.side = true; S.sideTab = k.dataset.kind === "world" ? "world" : "cast"; save(); draw(); } return false; } },
+  props: { decorations: (s) => nameKey.getState(s), handleClick: (_, __, e) => { const p = e.target.closest?.("[data-pic]"); if (p) { ui.shot = p.dataset.pic; draw(); return false; } const n = e.target.closest?.(".remark"); if (n) import("./views/talk.js").then((m) => m.tapped(n.dataset.note, e)); const k = e.target.closest?.(".known"); if (k) { ui.peek = { kind: k.dataset.kind, id: k.dataset.id }; S.side = true; S.sideTab = k.dataset.kind === "world" ? "world" : "cast"; save(); draw(); } return false; } },
   view: () => ({ update: (v, was) => { if (!v.state.doc.eq(was.doc)) refresh(); } }),
 })] });
 const refresh = later(() => ed && ed.view.dispatch(ed.state.tr.setMeta(nameKey, true).setMeta("addToHistory", false)), 350);
@@ -140,7 +158,7 @@ export const huntOthers = (l, q) => { const w = fold(q); return w ? l.map((p) =>
 /* ---- who wrote what. Yjs already remembers it for every letter, so nothing has to be added to the text ---- */
 function authors() {
   const f = ed && frag(open), d = [];
-  if (!S.who || !f) return DecorationSet.empty;
+  if ((!S.who && !ui.news) || !f) return DecorationSet.empty;
   const size = ed.state.doc.content.size, colorOf = new Map([[S.pid, S.color]]);
   for (const p of list(sp.people)) if (!colorOf.has(p.id)) colorOf.set(p.id, okColor(p.color));
   let pos = 0;
@@ -149,7 +167,7 @@ function authors() {
       if (it.deleted) continue;
       const c = it.content;
       if (c instanceof Y.ContentType) { pos++; const leaf = c.type instanceof Y.XmlElement && /^(horizontalRule|hardBreak|photo)$/.test(c.type.nodeName); if (c.type instanceof Y.XmlText) { pos--; walk(c.type); } else if (!leaf) { walk(c.type); pos++; } }
-      else if (c instanceof Y.ContentString) { const n = c.str.length, pid = sp.writers.get(String(it.id.client)), col = colorOf.get(pid); if (col && pos + n <= size + 1) d.push(Decoration.inline(pos, pos + n, { style: `background:color-mix(in srgb, ${col} 24%, transparent)` })); pos += n; }
+      else if (c instanceof Y.ContentString) { const n = c.str.length, late = ui.news && newer(it); if (late && pos + n <= size + 1) d.push(Decoration.inline(pos + late[1], pos + n, { class: "newer" })); const pid = sp.writers.get(String(it.id.client)), col = colorOf.get(pid); if (S.who && col && pos + n <= size + 1) d.push(Decoration.inline(pos, pos + n, { style: `background:color-mix(in srgb, ${col} 24%, transparent)` })); pos += n; }
     }
   };
   walk(f);
@@ -172,7 +190,7 @@ const typed = later(measure, 900);
 /* everything after the cursor becomes a chapter of its own. Without anything after it, the new chapter starts empty */
 export function nextChapter(title) {
   const g = get(sp.pages, open); if (!g) return;
-  let rest = null;
+  let rest = null, moved = [];
   if (ed) {
     const { $to } = ed.state.selection, doc = ed.state.doc, at = $to.pos;
     if (doc.textBetween(at, doc.content.size, " ").trim()) {
@@ -180,10 +198,12 @@ export function nextChapter(title) {
       /* a cursor at the start of a line takes that whole line along */
       const from = $to.parentOffset === 0 && $to.depth === 1 ? $to.before() : at;
       rest = { type: "doc", content: doc.slice(from, doc.content.size).content.toJSON() };
+      moved = remarks(open).filter((n) => (placeOf(n, ed.state)?.[0] ?? -1) >= from - 1);
       ed.commands.deleteRange({ from, to: doc.content.size });
     }
   }
   const id = addPage(g.proj, title, "chapter", open);
+  moved.forEach((n) => put(sp.notes, n.id, { page: id, a: "", b: "" }));
   if (rest) put(sp.pages, id, { words: pour(id, rest), state: g.state, edited: Date.now() });
   if (ed) put(sp.pages, open, { words: count(ed.state.doc.textBetween(0, ed.state.doc.content.size, " ")) });
   return id;
@@ -229,16 +249,17 @@ export function mount(el, id) {
         const c = document.createElement("span"), l = document.createElement("span"), col = okColor(u.color);
         c.className = "caret fresh"; c.dataset.id = u.id; c.style.borderColor = col; c.style.setProperty("--c", col); l.className = "caret-name"; l.style.background = col; l.textContent = str(u.name, "Someone").slice(0, 30); c.append(l); return c;
       }, selectionRender: (u) => ({ style: `background:color-mix(in srgb, ${okColor(u.color)} 28%, transparent)` }) }),
-      Names, Who, Hunt,
+      Names, Who, Hunt, Talk,
     ]),
     onSelectionUpdate: draw,
-    onTransaction: ({ transaction: t }) => { if (t.docChanged || t.storedMarksSet) draw(); tally(t); if (t.docChanged && S.who) paintWho(); },
+    onTransaction: ({ transaction: t }) => { if (t.docChanged || t.storedMarksSet) draw(); tally(t); if (t.docChanged && (S.who || ui.news)) paintWho(); },
     onUpdate: ({ editor, transaction: t }) => { if (!t.getMeta("y-sync$")) { unsaved = true; typed(id, editor); } },
   });
   tell({ page: id });
   /* the text is put in before anything can notice it, so the names in it are looked for once more */
   refresh();
-  if (S.who) paintWho();
+  if (S.who || ui.news) paintWho();
+  paintTalk();
   if (ui.hunt?.q) hunt(ui.hunt.q);
 }
 /* the story keeps older versions of itself: one when a page is opened, then every ten minutes of writing */

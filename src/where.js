@@ -12,6 +12,8 @@ let foot = null;
 export const toEnd = (ms = 1200) => { foot = { until: Date.now() + ms, page: ui.page }; place(); };
 setInterval(() => { if (!foot) return; if (Date.now() > foot.until || ui.page !== foot.page || ui.view !== "write") return void (foot = null); place(); }, 150);
 for (const k of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(k, () => { foot = null; }, { capture: true, passive: true });
+/* to a certain mark in the text. It may take a moment until the text is there */
+export const toMark = (q, ms = 5000) => { const end = Date.now() + ms, go = () => { const e = document.querySelector("#paper .ink " + q), box = document.querySelector("#paper"); if (e) { foot = null; const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollTo({ top: box.scrollTop + r.top - b.top - b.height * 0.3, behavior: calm() ? "auto" : "smooth" }); } else if (Date.now() < end) setTimeout(go, 120); }; go(); };
 export const toStart = () => { foot = null; document.querySelector("#paper")?.scrollTo({ top: 0 }); };
 export const place = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(paint); clearTimeout(again); again = setTimeout(paint, 90); };
 const make = (p) => {

@@ -1,3 +1,5 @@
+import { talkTab } from "./talk.js";
+import { newRemarks } from "../remarks.js";
 import { toneCard } from "./tone.js";
 import { html, icon, btn, ib, live, face, shots, repeat, clock, area, pick, realityName } from "../ui.js";
 import { ref } from "lit-html/directives/ref.js";
@@ -64,6 +66,6 @@ const chat = () => {
 };
 let told = 0;
 const link0 = () => (!info().open ? "Only you are in this space." : people().length ? "" : "Nobody else is online. They'll get your messages next time.");
-export const TABS = [["chat", "Chat", "chat-circle"], ["cast", "Characters", "users-three"], ["world", "World", "globe-hemisphere-west"], ["photos", "Photos", "images"], ["notes", "Notes", "note-pencil"]];
-export const side = () => html`<aside class="side" aria-label="Beside the page"><div class="side-tabs" role="tablist">${TABS.map(([k, n, i]) => html`<button type="button" role="tab" aria-selected=${String(S.sideTab === k)} title=${n} @click=${() => tab(k)}>${icon(i)}<span>${n}</span>${k === "chat" && unread() && S.sideTab !== "chat" ? html`<em>${unread()}</em>` : ""}</button>`)}${ib("x", "Hide this side", () => { S.side = false; ui.sheet = false; save(); draw(); })}</div>
-  <div class="side-body" role="tabpanel">${{ chat, cast: castTab, world: worldTab, photos: picsTab, notes: () => (ui.proj ? area("project-" + ui.proj, "notes", "Notes for this project", "Plot threads, ideas, decisions", true) : html`<p>Open a project first.</p>`) }[S.sideTab]()}</div></aside>`;
+export const TABS = [["chat", "Chat", "chat-circle"], ["talk", "Comments", "chat-text"], ["cast", "Characters", "users-three"], ["world", "World", "globe-hemisphere-west"], ["photos", "Photos", "images"], ["notes", "Notes", "note-pencil"]];
+export const side = () => html`<aside class="side" aria-label="Beside the page"><div class="side-tabs" role="tablist">${TABS.map(([k, n, i]) => html`<button type="button" role="tab" aria-selected=${String(S.sideTab === k)} title=${n} @click=${() => tab(k)}>${icon(i)}<span>${n}</span>${k === "chat" && unread() && S.sideTab !== "chat" ? html`<em>${unread()}</em>` : k === "talk" && S.sideTab !== "talk" && newRemarks() ? html`<em>${newRemarks()}</em>` : ""}</button>`)}${ib("x", "Hide this side", () => { S.side = false; ui.sheet = false; save(); draw(); })}</div>
+  <div class="side-body" role="tabpanel">${{ chat, talk: talkTab, cast: castTab, world: worldTab, photos: picsTab, notes: () => (ui.proj ? area("project-" + ui.proj, "notes", "Notes for this project", "Plot threads, ideas, decisions", true) : html`<p>Open a project first.</p>`) }[S.sideTab]()}</div></aside>`;
