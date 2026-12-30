@@ -4,7 +4,7 @@ import { phone, installed, canInstall, install, apple, couldInstall, howTo } fro
 import { html, icon, btn, ib, live, pick, seg, files, album, shots, num, plural, menu, sure, when, field, projects, realityName, empty, area, dropper } from "../ui.js";
 import { U, BUILD, can, auto, setAuto, check, update } from "../update.js";
 import { S, sp, ui, info, save, draw, go, ask, add, put, get, list, str, toast, COLORS, openSpace, uid } from "../store.js";
-import { THEMES, PATTERNS, colors, wear, own, ownOne, asCode, fromCode } from "../themes.js";
+import { THEMES, PATTERNS, SHAPES, colors, wear, own, ownOne, asCode, fromCode } from "../themes.js";
 import { FONTS } from "../fonts.js";
 import { SOUNDS, GROUPS, CHATS, ring, chime } from "../sounds.js";
 import { P, RATES, speed, play, toggle, addLink, addSounds, shared, places, shelve, unshelve, playable, together, listeners, volume } from "../music.js";
@@ -45,7 +45,7 @@ export const music = () => {
     ${P.live ? html`<p class="hint">You all hear and watch the same thing at the same time. Anyone can pause, skip or change the track.</p>` : ""}
     <form class="row search" @submit=${(e) => { e.preventDefault(); const i = e.target.elements.u; if (addLink(i.value, both)) i.value = ""; }}><input name="u" type="text" inputmode="url" aria-label="YouTube link" placeholder="Paste a YouTube link" /><button class="b main">${icon("youtube-logo")}Add</button>${btn("Sound files", () => files("audio/*", true, (l) => addSounds(l, both)), { i: "file-audio" })}</form>
     ${info().open ? seg("Shelf", both ? "shared" : "mine", [["shared", "Shared"], ["mine", "Only for me"]], (v) => { ui.shelf = v; draw(); }) : ""}
-    <ul class="rows tracks">${(both ? shared() : S.mine).filter(f).map((t) => row(t, !both))}</ul>${(both ? shared() : S.mine).length ? "" : html`<p>${both ? "No shared tracks yet. Everyone in this space can play what you add here." : "No tracks yet. Only you see what you add here."}</p>`}
+    <ul class="rows tracks">${(both ? shared() : S.mine).filter(f).map((t) => row(t, !both))}</ul>${(both ? shared() : S.mine).length ? "" : empty("No tracks yet", both ? "Everyone in this space can play what you add here." : "Only you see what you add here.", "", "music")}
     <h2>Background sounds</h2><p>These loop and work offline.</p><ul class="rows tracks">${places().map((t) => row(t, true))}</ul>
     <label class="tick"><input type="checkbox" .checked=${!!S.once} @change=${(e) => { S.once = e.target.checked; save(); }} />Stop after one track instead of going on</label></div>`;
 };
@@ -56,11 +56,11 @@ const mb = (n) => (n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e5 ? (n / 1e6).
 export const setMe = (o) => { Object.assign(S, o); save(); tellMe(); tell(); renamed(); draw(); };
 /* ---- themes ---- */
 const choose = (n) => { S.theme = n; save(); wear(n); draw(); };
-const tile = (n, label) => { const c = colors(n); return html`<li><button type="button" aria-pressed=${String(S.theme === n)} style=${`background:${c.frame};color:${c["frame-ink"]};font-family:"${c.face}"`} @click=${() => { ui.dress = false; choose(n); }}><span style=${`background:${c.paper};color:${c.ink}`}><i style=${`background:${c.accent}`}></i>Aa</span>${label}</button></li>`; };
+const tile = (n, label) => { const c = colors(n); return html`<li><button type="button" aria-pressed=${String(S.theme === n)} style=${`background:${c.frame};color:${c["frame-ink"]};font-family:"${c.face}";--r:${{ round: 1.8, sharp: 0.1, book: 0.35 }[c.shape] ?? 1}`} @click=${() => { ui.dress = false; choose(n); }}><span style=${`background:${c.paper};color:${c.ink}`}><i style=${`background:${c.accent}`}></i>Aa</span>${label}</button></li>`; };
 const newName = (n) => { const l = own().map((t) => t.name); let x = n, i = 2; while (l.includes(x)) x = `${n} ${i++}`; return x; };
 const keepTheme = (t) => { const id = "my:" + uid(); own().push({ ...t, name: newName(t.name), id }); choose(id); return id; };
 /* a new one starts with the colors that are on now, so it looks right from the first moment */
-const makeTheme = () => { const c = colors(S.theme), m = ownOne(); keepTheme({ name: m ? m.name + " copy" : "My theme", frame: c.frame, paper: c.paper, accent: c.accent, ink: m?.ink || "", pattern: c.pattern, face: c.face }); ui.dress = true; draw(); requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".dress")?.scrollIntoView({ block: "nearest", behavior: "smooth" }))); };
+const makeTheme = () => { const c = colors(S.theme), m = ownOne(); keepTheme({ name: m ? m.name + " copy" : "My theme", frame: c.frame, paper: c.paper, accent: c.accent, ink: m?.ink || "", pattern: c.pattern, shape: c.shape0, face: c.face }); ui.dress = true; draw(); requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".dress")?.scrollIntoView({ block: "nearest", behavior: "smooth" }))); };
 const dress = () => {
   const t = ownOne(); if (!t || !ui.dress) return "";
   const set = (o) => { Object.assign(t, o); choose(t.id); }, c = colors(t.id);
@@ -69,12 +69,13 @@ const dress = () => {
     <label class="f"><span>Name</span><input maxlength="40" .value=${live(t.name)} @input=${(e) => set({ name: e.target.value })} /></label>
     <div class="grid hues">${hue("frame", "Around the page", t.frame)}${hue("paper", "Page", t.paper)}${hue("accent", "Buttons", t.accent)}${t.ink ? hue("ink", "Text", t.ink) : ""}</div>
     <label class="tick"><input type="checkbox" .checked=${live(!t.ink)} @change=${(e) => set({ ink: e.target.checked ? "" : c.ink })} />Choose the text color for me</label>${t.ink && c.ink !== t.ink ? html`<p class="hint">This text color is hard to read on this page, so it's shown a bit ${c.dark ? "lighter" : "darker"}.</p>` : ""}
-    <div class="grid">${pick("Pattern", t.pattern, Object.entries(PATTERNS), (v) => set({ pattern: v }))}<label class="f"><span>Font for titles</span><select @change=${(e) => set({ face: e.target.value })}>${Object.entries(FONTS).map(([g, l]) => html`<optgroup label=${g}>${l.map((f) => html`<option value=${f} .selected=${f === t.face}>${f}</option>`)}</optgroup>`)}</select></label></div>
+    <div class="grid">${pick("Pattern", t.pattern, Object.entries(PATTERNS), (v) => set({ pattern: v }))}${pick("Shape", c.shape0, Object.entries(SHAPES), (v) => set({ shape: v }))}<label class="f"><span>Font for titles</span><select @change=${(e) => set({ face: e.target.value })}>${Object.entries(FONTS).map(([g, l]) => html`<optgroup label=${g}>${l.map((f) => html`<option value=${f} .selected=${f === t.face}>${f}</option>`)}</optgroup>`)}</select></label></div>
     <div class="row">${btn("Done", () => { ui.dress = false; draw(); }, { k: "main" })}<span class="gap"></span>${btn("Delete it", () => sure(`Delete “${t.name || "My theme"}”?`, "This only deletes the theme. Your stories stay.", "Delete it", () => { S.themes = own().filter((x) => x.id !== t.id); ui.dress = false; choose("Lilac"); }), { k: "quiet bad", i: "trash" })}</div></div>`;
 };
 const themes = () => html`<section><h2>Theme</h2>
   ${own().length ? html`<h3>Yours</h3><ul class="themes mine">${own().map((t) => tile(t.id, t.name || "My theme"))}</ul>` : ""}${dress()}
   <div class="row">${ownOne() && !ui.dress ? btn("Change this theme", () => { ui.dress = true; draw(); }, { i: "palette" }) : ""}${btn("Make your own theme", makeTheme, { i: "plus", k: ownOne() ? "" : "main" })}${ownOne() ? btn("Copy it as text", async () => { const code = asCode(ownOne()); try { await navigator.clipboard.writeText(code); toast("Copied. Send it to anyone, they add it under Theme."); } catch { ask({ title: "Copy this text", input: code, ok: "Done", done: () => {} }); } }, { i: "copy" }) : ""}${btn("Add one from text", () => ask({ title: "Add a theme", line: "Paste the text you got from “Copy it as text” on the other device.", input: "", ph: "haven-theme|…", ok: "Add it", done: (v) => { const t = fromCode(v); if (!t) return toast("That isn't a theme. The text starts with haven-theme."); ui.dress = false; keepTheme(t); toast(`“${ownOne().name}” is on.`); } }), { k: "quiet" })}</div>
+  <div class="grid one">${pick("Shape of buttons and pages", S.shape || "", [["", "The one of the theme"], ...Object.entries(SHAPES)], (v) => { S.shape = v; save(); wear(S.theme); draw(); })}</div>
   ${own().length ? html`<h3>Ready-made</h3>` : ""}<ul class="themes">${Object.keys(THEMES).map((n) => tile(n, n))}</ul></section>`;
 const yes = (t) => html`<p class="good">${icon("check")}<span>${t}</span></p>`;
 const notices = () => {

@@ -16,7 +16,7 @@ export const offer = (kind, id = "", any = false, fam = null) => {
   if (kind === "story" || kind === "page") {
     const p = kind === "page" ? get(sp.pages, id) : null; g.proj = p ? p.proj : id; g.pages = p ? [p] : pagesOf(id);
     learnNames();
-    const seen = new Set(g.pages.flatMap((x) => [...whoIsIn(x.id)]));
+    const seen = new Set([...g.pages.flatMap((x) => [...whoIsIn(x.id)]), ...(p ? [] : list(sp.times).filter((t) => t.proj === id).flatMap((t) => str(t.who).split(" ")))]);
     g.cast = list(sp.cast).filter((c) => seen.has(c.id) || (!p && get(sp.looks, `${c.id}|${id}`)));
     g.world = list(sp.world).filter((w) => seen.has(w.id) || (!p && w.proj === id));
   }
@@ -32,19 +32,20 @@ const chosen = (g) => {
   const ties = g.kind === "tree" || (g.kind !== "cast" && g.ties) ? list(sp.ties).filter((t) => ids.has(t.a) && ids.has(t.b) && (!t.proj || reals.has(t.proj))) : [];
   return { cast, ids, world, pages, main, other, looks, reals, ties };
 };
-const hasNotes = (g) => g.kind === "story" && (g.pages.some((p) => p.kind === "notes") || text("project-" + g.proj, "notes").length > 0);
+const hasNotes = (g) => g.kind === "story" && (g.pages.some((p) => p.kind === "notes") || text("project-" + g.proj, "notes").length > 0 || hasTimes(g));
+const hasTimes = (g) => g.kind === "story" && list(sp.times).some((t) => t.proj === g.proj);
 /* everything is read here first, because opening the other space closes this one */
 async function gather(g) {
   const c = chosen(g), docs = c.pages.map((p) => ({ p, doc: JSON.stringify(jsonOf(p.id)) })), said = docs.map((d) => d.doc).join(" "), project = g.proj ? get(sp.projects, g.proj) : null;
   const worlds = new Set(c.world.map((w) => w.id)), covers = new Set([...c.cast, ...c.looks, ...c.world, ...(project ? [project] : [])].map((x) => x.cover).filter(Boolean));
   const media = list(sp.media).filter((m) => m.id === (g.kind === "photo" ? g.id : "") || covers.has(m.id) || said.includes(`"${m.id}"`) || worlds.has(m.owner) || (c.ids.has(m.owner) && (!m.proj || c.reals.has(m.proj))));
   const notes = {}, note = (id) => { const t = text(id, "notes").toString(); if (t) notes[id] = t; };
-  [...c.cast, ...c.looks, ...c.world].forEach((x) => note(x.id)); if (project && g.kind === "story" && g.notes) note("project-" + project.id);
+  [...c.cast, ...c.looks, ...c.world].forEach((x) => note(x.id)); const times = project && g.kind === "story" && g.notes ? list(sp.times).filter((t) => t.proj === project.id) : []; times.forEach((t) => note(t.id)); if (project && g.kind === "story" && g.notes) note("project-" + project.id);
   const every = list(sp.cast), spots = [];
   for (const map of ["all", ...c.reals]) for (const x of c.cast) { const s = get(sp.spots, `${map}|${x.id}`), i = every.findIndex((e) => e.id === x.id); if (s || (map === "all" && g.kind === "tree")) spots.push({ map, id: x.id, x: s?.x ?? 40 + (i % 5) * 192, y: s?.y ?? 40 + ((i / 5) | 0) * 198 }); }
   const names = new Map(c.looks.map((l) => [l.proj, realityName(l)])), blobs = new Map();
   for (const m of media) { const b = await blobOf(m.id); if (b) blobs.set(m.id, b); }
-  return { ...c, docs, project, media, notes, spots, names, blobs };
+  return { ...c, docs, times, project, media, notes, spots, names, blobs };
 }
 async function send(g, name) {
   if (g.busy) return; g.busy = true; draw();
@@ -72,6 +73,7 @@ async function send(g, name) {
       for (const s of b.spots) if (g.kind === "tree" && gid && s.map === (g.id || "all")) put(sp.spots, `${gid}|${to(s.id)}`, { x: s.x, y: s.y });
       for (const s of b.spots) if (!had.has(s.id)) put(sp.spots, `${s.map === "all" ? "all" : real.get(s.map)}|${to(s.id)}`, { x: s.x, y: s.y + (s.map === "all" ? shift : 0) });
       for (const m of b.media) { if (had.has(m.id)) continue; const { id: was, ...r } = m; put(sp.media, to(was), { ...r, src: was, owner: to(r.owner) || "board", section: to(r.owner) || r.owner === "board" ? r.section : "Mood board", proj: real.get(r.proj) || "" }); }
+      const lastTime = list(sp.times).at(-1)?.order ?? 0; b.times.forEach((t, i) => { const { id: was, ...r } = t, now = uid(); add(sp.times, { ...r, proj, page: to(r.page), who: str(r.who).split(" ").map(to).filter(Boolean).join(" "), order: lastTime + (i + 1) * 1000 }, now); note(was, now); });
       for (const { p } of b.docs) { const { id: was, ...r } = p; put(sp.pages, to(was), { ...r, proj }); }
       if (gid) put(sp.given, gid, { kind: g.kind === "page" ? "story" : g.kind, ref: g.kind === "tree" ? gid : proj || to(g.id), t: g.t, n: S.nick, by: S.pid, at: now, order: now, c: b.cast.length, who: g.kind === "tree" ? b.cast.map((c) => to(c.id)).join(" ") : "" });
     });
@@ -91,7 +93,7 @@ export const giveBox = () => {
     <p>${g.any ? "The two copies are separate after this. Changes in one don't show up in the other." : "Everyone in the shared space gets a copy they can read and change. Yours stays private, and later changes to it aren't shared."}</p>
     ${l.length ? pick(g.any ? "Copy it to" : "Share it in", g.to, [...l, ["+", "A new shared space…"]], (v) => set({ to: v })) : ""}
     ${g.to === "+" ? html`<label class="f"><span>Name of the new shared space</span><input name="v" maxlength="80" placeholder="Our space" autocomplete="off" /></label>` : before ? html`<p class="hint">You shared this here before (${when(before)}). This makes another copy.</p>` : ""}
-    ${extra && (g.cast.length || g.world.length || hasNotes(g)) ? html`<fieldset class="along"><legend>${g.kind === "tree" ? "Who is in it" : "What goes with it"}</legend>${[...g.cast, ...g.world].map((x) => tick(!g.no[x.id], (v) => { g.no[x.id] = !v; draw(); }, x.name || "No name", str(x.kind) || str(x.role)))}${pairs ? tick(g.ties, (v) => set({ ties: v }), "Their relationships") : ""}${hasNotes(g) ? tick(g.notes, (v) => set({ notes: v }), "Notes for this project") : ""}</fieldset>` : ""}
+    ${extra && (g.cast.length || g.world.length || hasNotes(g)) ? html`<fieldset class="along"><legend>${g.kind === "tree" ? "Who is in it" : "What goes with it"}</legend>${[...g.cast, ...g.world].map((x) => tick(!g.no[x.id], (v) => { g.no[x.id] = !v; draw(); }, x.name || "No name", str(x.kind) || str(x.role)))}${pairs ? tick(g.ties, (v) => set({ ties: v }), "Their relationships") : ""}${hasNotes(g) ? tick(g.notes, (v) => set({ notes: v }), hasTimes(g) ? "Notes and timeline" : "Notes for this project") : ""}</fieldset>` : ""}
     ${others.length ? tick(g.looks, (v) => set({ looks: v }), "Their other versions", others.join(", ")) : ""}
     ${extra && [...c.cast, ...c.world].some((x) => S.gave?.[`${g.to}|${x.kind ? "world" : "cast"}|${x.id}`]) ? html`<p class="hint">Characters and places you already shared there aren't copied again.</p>` : ""}
     ${g.kind === "cast" && list(sp.ties).some((t) => t.a === g.id || t.b === g.id) ? html`<p class="hint">Relationships stay here. To share them too, share the family tree.</p>` : ""}

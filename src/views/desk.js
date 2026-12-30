@@ -1,5 +1,5 @@
 import { toneCard } from "./tone.js";
-import { live, html, icon, btn, ib, num, plural, face, when, files, menu, field, pick, sure } from "../ui.js";
+import { empty, live, html, icon, btn, ib, num, plural, face, when, files, menu, field, pick, sure } from "../ui.js";
 import { loses, S, sp, ui, info, save, draw, go, ask, add, addPage, list, get, pagesOf, pickProject, pickPage, words, drop, today, newSpace, openSpace, put, str, toast, index } from "../store.js";
 import { people, link, connect } from "../sync.js";
 import { urlOf, addFiles } from "../media.js";
@@ -10,6 +10,7 @@ import { backup } from "../bring.js";
 import { whose } from "../people.js";
 import { soundPick } from "./write.js";
 import { bookFace, openCover } from "./cover.js";
+import { newChar } from "./cast.js";
 import { coverOf } from "../covers.js";
 import { pour } from "../editor.js";
 import { app, setSite, mail, round } from "../mailbox.js";
@@ -37,7 +38,7 @@ export const library = () => {
   return html`<div class="page"><header class="hello"><div><h1>Projects</h1><p>All your projects from every space.</p></div><div class="row">${sp.projects.size > 1 ? btn("Join projects", () => startJoin(), { i: "arrows-merge" }) : ""}${btn("Import files", () => importFiles(), { i: "upload-simple" })}${btn("New project", newProject, { k: "main", i: "plus" })}</div></header>
     <div class="row search"><input type="search" aria-label="Search projects" placeholder="Search titles, genres and spaces" .value=${live(ui.find || "")} @input=${(e) => { ui.find = e.target.value; draw(); }} />${pick("Sort by", sort, Object.entries(SORTS).map(([k, [n]]) => [k, n]), (v) => { S.sort = v; S.flip = false; save(); draw(); }, { quiet: true })}${ib(S.flip ? "arrow-up" : "arrow-down", "Reverse order", () => { S.flip = !S.flip; save(); draw(); })}
       ${pick("Which spaces", ui.in || "", [["", "Every space"], ["solo", "Only mine"], ["open", "Shared"], ...S.spaces.map((s) => [s.code, s.name])], (v) => { ui.in = v; draw(); }, { quiet: true })}${genres.length ? pick("Genre", ui.genre || "", [["", "Every genre"], ...genres.map((g) => [g, g])], (v) => { ui.genre = v; draw(); }, { quiet: true }) : ""}</div>
-    <ul class="rows library">${l.map((p) => html`<li><button type="button" class="line" @click=${() => open(p)}><span class="mini" style=${coverOf(p.s.code === sp.code ? p : { art: p.cover ? "" : p.art }).style}></span><span><strong>${p.title || "Untitled"}</strong><small>${icon(p.s.open ? "users-three" : "lock-simple")}${[p.s.name, p.genre].filter(Boolean).join(" · ")}</small></span></button>
+    <ul class="rows library">${l.map((p) => html`<li><button type="button" class="line" @click=${() => open(p)}><span class="mini" style=${coverOf(p.s.code === sp.code ? p : { id: p.id, genre: p.genre, art: p.cover ? "" : p.art }).style}></span><span><strong>${p.title || "Untitled"}</strong><small>${icon(p.s.open ? "users-three" : "lock-simple")}${[p.s.name, p.genre].filter(Boolean).join(" · ")}</small></span></button>
       <div class="nums"><span>${plural(p.words, "word")}</span><small>${p.done ? `${p.done} of ${plural(p.n, "section")} done` : plural(p.n, "section")}</small>${p.goal ? html`<div class="meter" role="img" aria-label=${`${num(p.words)} of ${num(p.goal)} words`}><i style=${`width:${Math.min(100, (p.words / p.goal) * 100)}%`}></i></div>` : ""}</div>
       <div class="nums"><span>${when(p.edited)}</span><small>changed</small></div>${p.s.code === sp.code ? menu("lib" + p.id, "More about " + p.title, more(p)) : html`<span class="ib"></span>`}</li>`)}</ul>${l.length ? "" : html`<p>No matching projects. Check the space filter too.</p>`}${givenList(card)}</div>`;
 };
@@ -59,6 +60,14 @@ const safeCard = () => {
   if (l.reduce((n, p) => n + words(p.id), 0) < MUCH || (was && !l.some((p) => (p.edited || p.order || 0) > was))) return "";
   return html`<div class="put-home">${icon("floppy-disk")}<div><strong>Save a copy of “${info().name}”</strong><p>${was ? `Your last backup is from ${when(was)}.` : "You haven't made a backup yet."} Your stories live on your devices, so keep a copy somewhere else too.</p></div>${btn("Download a backup", async () => { await backup(); toast("It's in your downloads."); draw(); }, { k: "main", i: "download-simple" })}${ib("x", "Remind me later", () => { S.laterCopy = { ...S.laterCopy, [sp.code]: Date.now() }; save(); draw(); })}</div>`;
 };
+/* for somebody who is new here. It goes away by itself once all of it is done or the first pages are written */
+const firstSteps = () => {
+  if (S.steps === "gone") return "";
+  const p = get(sp.projects, ui.proj) || list(sp.projects)[0]; if (!p || Object.values(S.days).reduce((n, x) => n + (+x || 0), 0) >= MUCH) return "";
+  const l = [["Name your project", str(p.title) !== "Untitled project", () => { ui.edit = p.id; draw(); }], ["Write your first lines", list(sp.projects).some((x) => words(x.id) > 0), () => go("write")], ["Add a character", !!sp.cast.size, () => newChar()], ["Pick a theme you like", S.theme !== "Lilac", () => go("settings")], ["Invite someone to write with", S.spaces.some((s) => s.open), share]], n = l.filter((x) => x[1]).length;
+  if (n === l.length) return "";
+  return html`<section class="first"><div class="row"><h2>First steps</h2><small>${n} of ${l.length} done</small><span class="gap"></span>${ib("x", "Hide the first steps", () => { S.steps = "gone"; save(); draw(); })}</div><ul>${l.map(([t, ok, f]) => html`<li class=${ok ? "ok" : ""}><button type="button" class="line" ?disabled=${ok} @click=${f}><span class="tick-o">${ok ? icon("check") : ""}</span><span>${t}</span>${ok ? html`<span class="sr">Done</span>` : ""}</button></li>`)}</ul></section>`;
+};
 export const desk = () => {
   const l = list(sp.projects).filter((p) => !isGiven(p)), blank = !words(ui.proj), last = get(sp.pages, ui.page), t = S.days[today()] || 0, d = ready() && daily(today()), i = info(), here = people(), w = whose(), solo = S.spaces.filter((s) => !s.open), open = S.spaces.filter((s) => s.open);
   const space = (s) => html`<li><button type="button" class=${"space" + (s.code === sp.code ? " on" : "")} aria-current=${s.code === sp.code ? "true" : "false"} @click=${async () => { if (s.code !== sp.code) await openSpace(s.code); draw(); }}>${icon(s.open ? "users-three" : "lock-simple")}<span>${s.name}</span></button></li>`;
@@ -68,8 +77,8 @@ export const desk = () => {
     ${/* one card at a time, and the backup comes first */ safeCard() || (couldInstall() && !S.noInstall ? "" : toneCard())}
     <header class="hello"><div><h1>${i.name}</h1><p>Hi ${S.nick}. ${i.open ? (here.length ? `${here.map((p) => p.nick).join(", ")} ${here.length > 1 ? "are" : "is"} here with you.` : (!mail.on && link.why) || "Shared. Nobody else is here at the moment.") : loses.now ? "Private." : "Private. Saved only on this device."}${w && here.length ? ` It's ${w.pid === S.pid ? "your" : w.nick + "'s"} turn.` : ""}</p></div>
       <div class="row">${last ? btn(blank ? "Start writing" : `Go on with “${last.title || "Untitled"}”`, () => go("write"), { k: "main", i: "pencil-line" }) : ""}${btn(i.open ? "Invite someone" : "Write with someone", share, { i: "user-plus" })}</div></header>
-    ${sinceCard()}
-    <section><div class="row"><h2>Projects</h2><span class="gap"></span>${btn("See all", () => go("library"), { k: "quiet" })}${btn("Import files", () => importFiles(), { i: "upload-simple", k: "quiet wide" })}${btn("New project", newProject, { i: "plus", k: "quiet" })}</div>${l.length ? html`<ul class="shelf">${l.map((p) => card(p))}</ul>` : sp.projects.size ? html`<p>Everything so far is in the next section.</p>` : html`<p>No projects yet.</p>`}</section>${givenList(card)}
+    ${firstSteps()}${sinceCard()}
+    <section><div class="row"><h2>Projects</h2><span class="gap"></span>${btn("See all", () => go("library"), { k: "quiet" })}${btn("Import files", () => importFiles(), { i: "upload-simple", k: "quiet wide" })}${btn("New project", newProject, { i: "plus", k: "quiet" })}</div>${l.length ? html`<ul class="shelf">${l.map((p) => card(p))}</ul>` : sp.projects.size ? html`<p>Everything so far is in the next section.</p>` : empty("No projects yet", "A project holds your chapters, scenes and notes.", btn("New project", newProject, { k: "main", i: "plus" }), "book")}</section>${givenList(card)}
     <div class="two"><section class="today"><h2>Today</h2><p class="big">${num(t)} <small>of ${num(S.goal)} words</small></p><div class="meter"><i style=${`width:${Math.min(100, (t / S.goal) * 100)}%`}></i></div><p>${streak() > 1 ? `You've written ${streak()} days in a row.` : t ? "A good start." : "Nothing written today yet."}</p></section>
     <section class="spark"><h2>Today's prompt</h2><p>${d ? say(d) : "One moment…"}</p><div class="row">${btn("Write it", () => useSpark(say(d), genreName(d.genre)), { k: "main", off: !d })}${btn("More prompts", () => go("prompts"), { k: "quiet" })}</div></section></div>
     <section><h2>Your spaces</h2><p>Each space has its own projects, characters, world, photos and chat.</p><div class="two"><div><h3>Only you</h3><ul class="spaces">${solo.map(space)}</ul>${btn("New solo space", () => makeSpace(false), { i: "plus", k: "quiet" })}</div><div><h3>With others</h3><ul class="spaces">${open.map(space)}</ul><div class="row">${btn("New shared space", () => makeSpace(true), { i: "plus", k: "quiet" })}${btn("Join with a link", () => ask({ title: "Join a space", line: "Paste the invitation link or code.", input: "", ok: "Join", done: (x) => { const c = codeOf(x); if (c) import("../store.js").then((m) => m.joinSpace(c)); else toast("That doesn't look like an invitation. Copy the whole link."); } }), { i: "link", k: "quiet" })}</div></div></div></section>

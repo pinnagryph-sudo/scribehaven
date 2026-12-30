@@ -2,13 +2,17 @@
 import { S, okColor, str } from "./store.js";
 import { ALL } from "./fonts.js";
 export const PATTERNS = { plain: "None", dots: "Dots", stars: "Stars", checks: "Checks", stripes: "Stripes", rays: "Rays", waves: "Waves" };
+/* the form of buttons, fields and pages */
+export const SHAPES = { soft: "Soft", round: "Round", sharp: "Sharp", book: "Storybook" };
+const FORM = { round: ["Bubblegum", "Blueberry", "Peach soda", "Plumeria", "Mint chip", "Sakura", "Seafoam", "Rosewater", "Neon"], sharp: ["Paper", "Noir", "Terminal", "Arcade", "Graphite", "Redline", "Persimmon", "Night train", "Marigold"], book: ["Grimoire", "Cartographer", "Cathedral", "Sandstone", "Arcana", "Séance", "Wildwood", "Holly", "Candlelight", "Velvet", "Foxfire"] };
+const formOf = (n) => Object.keys(FORM).find((k) => FORM[k].includes(n)) || "soft";
 /* themes of one's own are kept on the device. S.theme holds a name from the list below or the id of one of these */
 export const own = () => (Array.isArray(S.themes) ? S.themes : (S.themes = []));
 export const ownOne = (id = S.theme) => own().find((t) => t.id === id);
-const sane = (t) => ({ name: str(t.name).trim().slice(0, 40) || "My theme", frame: okColor(t.frame, "#c9b6ff"), paper: okColor(t.paper, "#fdfcff"), accent: okColor(t.accent, "#5a2ea6"), ink: okColor(t.ink, ""), pattern: Object.hasOwn(PATTERNS, t.pattern) ? t.pattern : "plain", face: ALL.includes(t.face) ? t.face : "Gabarito" });
+const sane = (t) => ({ name: str(t.name).trim().slice(0, 40) || "My theme", frame: okColor(t.frame, "#c9b6ff"), paper: okColor(t.paper, "#fdfcff"), accent: okColor(t.accent, "#5a2ea6"), ink: okColor(t.ink, ""), pattern: Object.hasOwn(PATTERNS, t.pattern) ? t.pattern : "plain", shape: Object.hasOwn(SHAPES, t.shape) ? t.shape : "soft", face: ALL.includes(t.face) ? t.face : "Gabarito" });
 /* a theme as a line of text, for another device or person */
-export const asCode = (t) => { const s = sane(t); return ["haven-theme", s.frame, s.paper, s.accent, s.ink || "auto", s.pattern, s.face, s.name].join("|"); };
-export const fromCode = (code) => { const m = /haven-theme\|([^\n]+)/.exec(str(code)); if (!m) return null; const [frame, paper, accent, ink, pattern, face, ...name] = m[1].split("|"); return [frame, paper, accent].every((c) => okColor(c, "")) ? sane({ frame, paper, accent, ink, pattern, face, name: name.join("|") }) : null; };
+export const asCode = (t) => { const s = sane(t); return ["haven-theme", s.frame, s.paper, s.accent, s.ink || "auto", s.shape === "soft" ? s.pattern : `${s.pattern}.${s.shape}`, s.face, s.name].join("|"); };
+export const fromCode = (code) => { const m = /haven-theme\|([^\n]+)/.exec(str(code)); if (!m) return null; const [frame, paper, accent, ink, pattern, face, ...name] = m[1].split("|"); return [frame, paper, accent].every((c) => okColor(c, "")) ? sane({ frame, paper, accent, ink, pattern: str(pattern).split(".")[0], shape: str(pattern).split(".")[1], face, name: name.join("|") }) : null; };
 export const THEMES = {
   Lilac: ["#c9b6ff", "#fdfcff", "#5a2ea6", "checks", "Gabarito"], Moonstone: ["#262a45", "#30355a", "#f3a6c8", "stars", "Gabarito"],
   Bubblegum: ["#ff9ecb", "#fff5fa", "#2b4bd6", "dots", "Baloo 2"], Lagoon: ["#006d77", "#f2fbfa", "#c8401a", "waves", "Gabarito"],
@@ -43,13 +47,13 @@ export const readable = (c, bg, want = 4.6) => { const to = lum(bg) > 0.179 ? "#
 export function colors(name) {
   const mine = ownOne(name), t = mine && sane(mine), [frame, paper, accent, pattern, face] = t ? [t.frame, t.paper, t.accent, t.pattern, t.face] : (Object.hasOwn(THEMES, name) && THEMES[name]) || THEMES.Lilac;
   const ink = t?.ink ? readable(t.ink, paper) : inkOn(paper, accent), fink = inkOn(frame, accent);
-  return { frame, paper, ink, "frame-ink": fink, soft: readable(mix(ink, paper, 0.4), paper), "frame-soft": mix(frame, fink, 0.1), line: mix(paper, ink, 0.16), tint: mix(paper, ink, 0.055), accent, "on-accent": inkOn(accent, accent), link: readable(accent, paper), pattern, face, dark: lum(paper) < 0.2 };
+  return { frame, paper, ink, "frame-ink": fink, soft: readable(mix(ink, paper, 0.4), paper), "frame-soft": mix(frame, fink, 0.1), line: mix(paper, ink, 0.16), tint: mix(paper, ink, 0.055), accent, "on-accent": inkOn(accent, accent), link: readable(accent, paper), pattern, face, shape0: t ? t.shape : formOf(name), shape: Object.hasOwn(SHAPES, str(S.shape)) ? S.shape : t ? t.shape : formOf(name), dark: lum(paper) < 0.2 };
 }
 export function wear(name) {
   const c = colors(name), r = document.documentElement;
   for (const k in c) if (typeof c[k] === "string" && c[k][0] === "#") r.style.setProperty("--" + k, c[k]);
   r.style.setProperty("--face", `"${c.face}", "Gabarito", sans-serif`);
-  r.dataset.pattern = c.pattern;
+  r.dataset.pattern = c.pattern; r.dataset.shape = c.shape;
   r.style.colorScheme = c.dark ? "dark" : "light";
   document.querySelector("meta[name=theme-color]")?.setAttribute("content", c.frame);
   /* the bars of an installed app take their color from its manifest. sw.js puts this one in */

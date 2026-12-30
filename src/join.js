@@ -23,11 +23,12 @@ const join1 = (from, into) => {
   }
   const known = new Set(list(sp.ties).filter((t) => t.proj === into).map((t) => `${t.a}|${t.b}|${t.type}|${t.label || ""}`));
   for (const t of list(sp.ties).filter((x) => x.proj === from)) { if (known.has(`${t.a}|${t.b}|${t.type}|${t.label || ""}`)) sp.ties.delete(t.id); else put(sp.ties, t.id, { proj: into }); }
+  for (const e of list(sp.times).filter((x) => x.proj === from)) put(sp.times, e.id, { proj: into });
   for (const w of list(sp.world).filter((x) => x.proj === from)) put(sp.world, w.id, { proj: into });
   for (const m of list(sp.media)) if (m.proj === from || m.owner === from) put(sp.media, m.id, { proj: m.proj === from ? into : m.proj, owner: m.owner === from ? into : m.owner });
   for (const s of list(sp.spots).filter((x) => x.id.startsWith(from + "|"))) { const to = into + s.id.slice(from.length); if (!sp.spots.has(to)) put(sp.spots, to, { x: s.x, y: s.y }); sp.spots.delete(s.id); }
   const t = get(sp.projects, into), o = {};
-  for (const k of ["cover", "genre", "about", "author"]) if (!t[k] && was[k]) o[k] = was[k];
+  for (const k of ["cover", "art", "genre", "about", "author"]) if (!t[k] && was[k]) o[k] = was[k];
   put(sp.projects, into, o);
   for (const g of list(sp.given)) if (g.ref === from) sp.given.delete(g.id);
   sp.projects.delete(from);

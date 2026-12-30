@@ -87,7 +87,7 @@ export async function openSpace(code) {
   sp?.idb.destroy();
   sp?.doc.destroy();
   const m = (n) => doc.getMap(n);
-  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
+  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), times: m("times"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
   hold(sp);
   sp.writers.set(String(doc.clientID), S.pid);
   S.cur = code;
@@ -164,19 +164,19 @@ export const movePage = (id, by) => {
 export const pickProject = (id) => { ui.proj = id; ui.page = pagesOf(id).find((p) => p.id === S.last?.[id])?.id || pagesOf(id)[0]?.id || ""; };
 export const pickPage = (id) => { ui.page = id; (S.opened ||= {})[ui.proj] = Date.now(); (S.last ||= {})[ui.proj] = id; save(); };
 /* a short list of all projects in all spaces, so they can be found without opening each space */
-export const index = () => { if (sp) (S.index ||= {})[sp.code] = list(sp.projects).map((p) => ({ id: p.id, title: str(p.title), genre: str(p.genre), cover: str(p.cover), art: str(p.art), goal: +p.goal || 0, made: p.order || 0, edited: p.edited || p.order || 0, words: words(p.id), n: pagesOf(p.id).length, done: pagesOf(p.id).filter((g) => g.state === "done").length })); };
+export const index = () => { if (sp) (S.index ||= {})[sp.code] = list(sp.projects).map((p) => ({ id: p.id, title: str(p.title), genre: str(p.genre), cover: str(p.cover), art: p.art === undefined ? undefined : str(p.art), goal: +p.goal || 0, made: p.order || 0, edited: p.edited || p.order || 0, words: words(p.id), n: pagesOf(p.id).length, done: pagesOf(p.id).filter((g) => g.state === "done").length })); };
 export const words = (proj) => pagesOf(proj).filter((p) => p.kind !== "notes").reduce((n, p) => n + (p.words | 0), 0);
 
 export const drop = (what, id) => sp.doc.transact(() => {
   const gone = (map, f) => list(map).filter(f).forEach((x) => map.delete(x.id));
   if (what === "projects") {
     pagesOf(id).forEach((p) => drop("pages", p.id));
-    gone(sp.looks, (x) => x.proj === id);
+    gone(sp.looks, (x) => x.proj === id); gone(sp.times, (x) => x.proj === id);
     list(sp.world).filter((x) => x.proj === id).forEach((x) => put(sp.world, x.id, { proj: "" }));
   }
   if (what === "cast") { gone(sp.looks, (x) => x.char === id); gone(sp.ties, (x) => x.a === id || x.b === id); }
   if (what === "cast" || what === "world" || what === "projects") gone(sp.media, (x) => x.owner === id);
-  if (what === "pages") { gone(sp.snaps, (x) => x.page === id); const l = list(sp.notes).filter((x) => x.page === id).map((x) => x.id); gone(sp.notes, (x) => l.includes(x.id) || l.includes(x.to)); }
+  if (what === "pages") { gone(sp.snaps, (x) => x.page === id); const l = list(sp.notes).filter((x) => x.page === id).map((x) => x.id); gone(sp.notes, (x) => l.includes(x.id) || l.includes(x.to)); list(sp.times).filter((x) => x.page === id).forEach((x) => put(sp.times, x.id, { page: "" })); }
   sp[what].delete(id);
 });
 export const later = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };

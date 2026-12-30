@@ -53,6 +53,7 @@ const LIST = {
   cast: (x) => ["user", `${x.who} ${x.fresh ? "added" : "changed"} ${x.name}`, "Character", () => go("cast", { char: x.id, look: "" })],
   world: (x) => ["globe-hemisphere-west", `${x.who} ${x.fresh ? "added" : "changed"} ${x.name}`, "World", () => go("world", { world: x.id })],
   photo: (x) => ["image", `${x.who} added ${plural(x.n, "photo")}`, "", () => go("photos")],
+  time: (x) => ["path", `${x.who} added ${plural(x.n, "event")} to the timeline`, "", () => go("timeline")],
   track: (x) => ["music-notes", `${x.who} added ${plural(x.n, "track")}`, "", () => go("music")],
 };
 const stop = () => { enough(); ui.news = false; paintWho(); draw(); };

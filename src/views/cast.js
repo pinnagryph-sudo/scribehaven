@@ -6,6 +6,7 @@ import { learnNames, repaint, whoIsIn } from "../editor.js";
 import { TYPES } from "./ties.js";
 import { parts, setParts, house, housePeople, lastNames, flat } from "../names.js";
 import { offer, isPrivate } from "./give.js";
+import { momentsOf } from "./timeline.js";
 
 const idea = (k) => (v) => personIdea(k, v);
 const KEYS = { personality: "Personality", voice: "Voice", wants: "Wants", fears: "Fears", secret: "Secret", flaw: "Flaw", quirk: "Habit" };
@@ -40,7 +41,7 @@ const sheetOf = (c) => {
       ${looks.length ? tabs : ""}
       ${l.length ? html`<dl class="facts">${l.map(([k, x, long]) => html`<div class=${long ? "long" : ""}><dt>${k}</dt><dd>${x}</dd></div>`)}</dl>` : html`<p>Nothing is filled in yet. Tap Edit to add looks, personality, secrets and notes.</p>`}
       ${bonds}<h3>Photos${at ? ` in ${realityName(at)}` : ""}</h3>${(shown.length ? shown : ["Portraits"]).map((s) => album(s, pics(s), { owner: c.id, proj: own, section: s }))}
-      <h3>Where they appear</h3>${appears(c.id)}</div>`;
+      ${momentsOf(c.id)}<h3>Where they appear</h3>${appears(c.id)}</div>`;
   }
   return html`<div class="page person">${top}
     <header class="who"><button type="button" class="portrait" aria-label="Choose a portrait" @click=${setCover}>${face(cover, c.name, "xl", hue(c.id))}</button><div><input class="name" aria-label="Name" placeholder="Their name" .value=${live(str(c.name))} @input=${(e) => put(sp.cast, c.id, { name: e.target.value.slice(0, 80) })} />
@@ -70,5 +71,5 @@ export const cast = () => {
   const l = all.map((x) => ({ x, m: matches(x, q) })).filter((o) => o.m && (!inn || inn.has(o.x.id)) && (!re || looksOf(o.x.id).some((k) => realityName(k) === re)));
   return html`<div class="page"><header class="hello"><div><h1>Characters</h1><p>Give a character a different look, name, role and photos for each project or reality.</p></div>${all.length ? btn("New character", () => newChar(), { k: "main", i: "plus" }) : ""}</header>
     ${all.length ? html`<div class="row search"><input type="search" aria-label="Search characters" placeholder="Search names, looks, secrets, realities" .value=${live(q)} @input=${(e) => { ui.find = e.target.value; draw(); }} />${rs.length ? pick("Reality", re, [["", "Every reality"], ...rs.map((r) => [r, r])], (v) => { ui.real = v; draw(); }, { quiet: true }) : ""}${ls.some((x) => x.l.length > 1) || la ? pick("Last name", la, [["", "Every last name"], ...ls.map((x) => [x.name, `${x.name} (${x.l.length})`])], (v) => { ui.last = v; draw(); }, { quiet: true }) : ""}</div>
-    <ul class="faces">${repeat(l, (o) => o.x.id, ({ x, m }) => { const k = looksOf(x.id), at = re ? k.find((v) => realityName(v) === re) : m.hit[0]; return html`<li><button type="button" class="line" @click=${() => { ui.char = x.id; ui.look = at?.id || ""; draw(); }}>${face(at?.cover || x.cover, x.name, "l", hue(x.id))}<span><strong>${at?.alias || x.name || "No name"}</strong><small>${at?.role || x.role || ""}</small></span></button>${k.length ? html`<div class="chips">${k.map((v) => html`<button type="button" class=${m.hit.includes(v) || realityName(v) === re ? "on" : ""} @click=${() => { ui.char = x.id; ui.look = v.id; draw(); }}>${realityName(v)}</button>`)}</div>` : ""}</li>`; })}</ul>${l.length ? "" : html`<p>Nobody fits “${q || re || la}”. Try fewer words.</p>`}` : empty("Who is this story about?", "Add a character with just a name and fill in the rest whenever you want.", btn("New character", () => newChar(), { k: "main", i: "plus" }))}</div>`;
+    <ul class="faces">${repeat(l, (o) => o.x.id, ({ x, m }) => { const k = looksOf(x.id), at = re ? k.find((v) => realityName(v) === re) : m.hit[0]; return html`<li><button type="button" class="line" @click=${() => { ui.char = x.id; ui.look = at?.id || ""; draw(); }}>${face(at?.cover || x.cover, x.name, "l", hue(x.id))}<span><strong>${at?.alias || x.name || "No name"}</strong><small>${at?.role || x.role || ""}</small></span></button>${k.length ? html`<div class="chips">${k.map((v) => html`<button type="button" class=${m.hit.includes(v) || realityName(v) === re ? "on" : ""} @click=${() => { ui.char = x.id; ui.look = v.id; draw(); }}>${realityName(v)}</button>`)}</div>` : ""}</li>`; })}</ul>${l.length ? "" : html`<p>Nobody fits “${q || re || la}”. Try fewer words.</p>`}` : empty("Who is this story about?", "Add a character with just a name and fill in the rest whenever you want.", btn("New character", () => newChar(), { k: "main", i: "plus" }), "people")}</div>`;
 };

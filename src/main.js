@@ -1,4 +1,5 @@
-import { PLACES, inBar, notInBar, barBox } from "./views/bar.js";
+import { PLACES, GROUPED, inBar, notInBar, barBox } from "./views/bar.js";
+import { timeline, momentBox, openEvent } from "./views/timeline.js";
 import "./style.css";
 import { html, render, icon, btn, ib, live, face, num, nothing, repeat, realityName, files } from "./ui.js";
 import { S, sp, ui, info, save, draw, onDraw, onSpace, onOther, go, openSpace, newSpace, joinSpace, list, get, text, toast, pickProject, pickPage, COLORS, ask, str, words, index } from "./store.js";
@@ -38,7 +39,7 @@ import { U, update, later, offered, installer, begin as beginUpdates, alive } fr
 import { goTo, place } from "./where.js";
 import { watch as watchPage } from "./views/watch.js";
 
-const VIEWS = Object.fromEntries(Object.entries({ desk, library, write, cast, ties: map, world, prompts, glossary, photos, music, watch: watchPage, settings }).map(([k, f]) => [k, [f, ...PLACES[k]]]));
+const VIEWS = Object.fromEntries(Object.entries({ desk, library, write, cast, ties: map, world, timeline, photos, prompts, glossary, music, watch: watchPage, settings }).map(([k, f]) => [k, [f, ...PLACES[k]]]));
 const nav = (k) => html`<li><button type="button" aria-current=${ui.view === k ? "page" : nothing} @click=${() => { go(k, k === "cast" ? { char: "", look: "" } : k === "world" ? { world: "" } : k === "prompts" ? { sparks: false } : {}); ui.sheet = false; }}>${icon(VIEWS[k][2])}<span>${VIEWS[k][1]}</span></button></li>`;
 const openSide = (t) => { if (t) S.sideTab = t; if (phone()) ui.sheet = true; else { S.side = true; ui.sideAsk = true; } save(); draw(); };
 /* the side stays away while there is nothing to show in it, unless someone asks for it */
@@ -99,6 +100,7 @@ const search = () => {
   for (const c of list(sp.cast)) { const m = q && matches(c, q); if (m) { push("user", c.name || "No name", str(c.role) || "Character", () => go("cast", { char: c.id, look: "" })); m.hit.forEach((l) => push("user", `${str(l.alias) || c.name}, in ${realityName(l)}`, str(l.look) || str(l.role) || "A reality of this character", () => go("cast", { char: c.id, look: l.id }))); } }
   if (q) for (const r of realities()) if (r.toLowerCase().includes(q)) push("users-three", `Everyone in ${r}`, "Characters of this reality", () => go("cast", { char: "", real: r }));
   for (const w of list(sp.world)) if (q && Object.values(w).filter((v) => typeof v === "string").join(" ").toLowerCase().includes(q)) push("globe-hemisphere-west", w.name || "No name", w.kind, () => go("world", { world: w.id }));
+  for (const t of list(sp.times)) if (q && `${str(t.title)} ${str(t.when)} ${text(t.id, "notes")}`.toLowerCase().includes(q)) push("path", str(t.title) || "No name", [str(t.when), "Timeline"].filter(Boolean).join(" · "), () => openEvent(t.id));
   for (const { p, t } of cache.l) { const at = q ? t.toLowerCase().indexOf(q) : -1; if (q ? at >= 0 || str(p.title).toLowerCase().includes(q) : true) push("pencil-line", p.title || "Untitled", at >= 0 ? `…${t.slice(Math.max(0, at - 40), at + 80).replace(/\n/g, " ")}…` : get(sp.projects, p.proj)?.title || "", () => { pickProject(p.proj); pickPage(p.id); go("write"); }); }
   if (q) for (const m of list(sp.media)) if (isPic(m) && `${m.cap} ${m.section}`.toLowerCase().includes(q)) push("image", m.cap || m.section, "Photo", () => { ui.shot = m.id; });
   if (q.length > 1) for (const w of terms(q).slice(0, 6)) push("book-bookmark", w.t, "In the glossary", () => openTerm(w.t));
@@ -121,9 +123,9 @@ function paint() {
   track();
   const [view] = VIEWS[ui.view] || VIEWS.desk, wr = ui.view === "write", foc = (wr && S.focus) || (ui.view === "watch" && ui.cinema), showSide = phone() ? ui.sheet : sideOn() && !foc && ui.view !== "settings" && ui.view !== "ties";
   document.body.className = [document.body.classList.contains("video") && "video", foc && "focus", showSide && "with-side", P.t && "with-dock"].filter(Boolean).join(" ");
-  render(html`<div class="app">${top()}<nav class="rail" aria-label="Main"><ul>${Object.keys(VIEWS).map(nav)}</ul></nav><main id="main" class=${ui.view}>${view()}</main>${showSide ? side() : ""}${dock()}
+  render(html`<div class="app">${top()}<nav class="rail" aria-label="Main">${GROUPED.map(([n, l]) => html`<ul aria-label=${n || "More"}>${n ? html`<li class="rail-h" aria-hidden="true">${n}</li>` : ""}${l.map(nav)}</ul>`)}</nav><main id="main" class=${ui.view}>${view()}</main>${showSide ? side() : ""}${dock()}
     <nav class=${"tabs-bottom" + (inBar().includes("ties") ? " long" : "")} aria-label="Main"><ul>${inBar().map(nav)}<li><button type="button" aria-expanded=${String(!!ui.more)} aria-current=${inBar().includes(ui.view) ? nothing : "true"} @click=${() => { ui.more = !ui.more; draw(); }}>${icon("dots-three")}<span>More</span></button></li></ul>${ui.more ? html`<ul class="more-list">${notInBar().map(nav)}<li class="own-bar"><button type="button" @click=${() => { ui.more = false; ui.bar = true; draw(); }}>${icon("sliders-horizontal")}<span>Change this bar</span></button></li></ul>` : ""}</nav></div>
-    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${barBox()}${remarkBox()}${remarkTip()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}</div>`, root);
+    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${momentBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${barBox()}${remarkBox()}${remarkTip()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}</div>`, root);
   settle(); place(); perch();
   /* a dialog that just opened gets the focus, and gives it back */
   const d = [...root.querySelectorAll("[role=dialog]")].at(-1), k = d ? d.getAttribute("aria-label") : "";

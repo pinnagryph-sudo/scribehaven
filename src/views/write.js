@@ -16,6 +16,8 @@ import { FONTS, fontCss } from "../fonts.js";
 import { colors, readable, contrast } from "../themes.js";
 import { whose, others, nudge, folk } from "../people.js";
 import { newProject } from "./desk.js";
+import { drawing, empty } from "../ui.js";
+import { R, flip, hush, fromHere, again, voices, canSpeak } from "../aloud.js";
 import { importFiles } from "./gather.js";
 import { sendPage } from "../join.js";
 import { toHtml } from "../files.js";
@@ -103,12 +105,13 @@ const ending = (p) => {
   const l = pagesOf(ui.proj).filter((x) => x.kind !== "notes"), i = l.findIndex((x) => x.id === p.id), a = l[i - 1], b = l[i + 1], to = (x) => { pickPage(x.id); draw(); document.querySelector("#paper")?.scrollTo(0, 0); };
   return html`<footer class="ending"><p><span>End of ${p.title || "this section"}</span></p>${mates().length ? html`<div class="row mid">${btn(mates().length > 1 ? "Nudge the next writer" : `${mates()[0].nick}'s turn: send a nudge`, () => { ui.pop = "turn2"; draw(); }, { i: "bell-ringing" })}</div>` : ""}<div class="row mid">${a ? btn(a.title || "Untitled", () => to(a), { i: "caret-left", k: "quiet" }) : ""}${b ? btn(`Go on to ${b.title || "Untitled"}`, () => to(b), { i: "caret-right" }) : btn("Start the next chapter", () => chapter(true), { i: "plus" })}</div></footer>`;
 };
+const voiceBox = () => { const l = voices(), me = (navigator.language || "en").slice(0, 2), s = [...l].sort((a, b) => b.lang.startsWith(me) - a.lang.startsWith(me) || a.name.localeCompare(b.name)); return html`<div class="pop voice">${pick("Speed", String(S.pace || 1), [["0.7", "Slow"], ["0.85", "A bit slower"], ["1", "Normal"], ["1.2", "A bit faster"], ["1.5", "Fast"]], (v) => again({ pace: +v }))}${s.length ? pick("Voice", S.voice || "", [["", "The usual one"], ...s.map((v) => [v.voiceURI, `${v.name.slice(0, 44)} (${v.lang})`])], (v) => again({ voice: v })) : ""}<p class="hint">While it reads, tap a paragraph to go on from there.</p></div>`; };
 /* the whole story from the first chapter to the last, to read */
 export const reader = () => {
-  if (!ui.read) return "";
-  const shut = () => { ui.read = false; draw(); }, l = pagesOf(ui.proj).filter((p) => p.kind !== "notes"), k = pageLook(), pics = { get: (id) => (urlOf(id) ? { u: urlOf(id) } : null) };
-  return html`<div class="reader" role="dialog" aria-modal="true" aria-label="Read the story" style=${`${paperCss()};${letters(k)}`}><header>${ib("x", "Close", shut)}<strong>${get(sp.projects, ui.proj)?.title}</strong><select aria-label="Go to" @change=${(e) => document.getElementById("read-" + e.target.value)?.scrollIntoView()}>${l.map((p) => html`<option value=${p.id}>${p.title}</option>`)}</select></header>
-    <div class="reading">${l.map((p) => html`<section id=${"read-" + p.id}><h2>${p.title}</h2><div><div class="ink">${raw(toHtml(jsonOf(p.id), { ...k, pics, src: (x) => x.u }))}</div></div><p class="chap-end"><span>End of ${p.title || "this section"}</span></p><div class="row mid">${btn("Write here", () => { pickPage(p.id); shut(); }, { i: "pencil-line", k: "quiet" })}</div></section>`)}</div></div>`;
+  if (!ui.read) { if (R.on) queueMicrotask(hush); R.at = null; return ""; }
+  const shut = () => { ui.read = false; ui.pop = ""; draw(); }, l = pagesOf(ui.proj).filter((p) => p.kind !== "notes"), k = pageLook(), pics = { get: (id) => (urlOf(id) ? { u: urlOf(id) } : null) };
+  return html`<div class="reader" role="dialog" aria-modal="true" aria-label="Read the story" style=${`${paperCss()};${letters(k)}`}><header>${ib("x", "Close", shut)}<strong>${get(sp.projects, ui.proj)?.title}</strong><select aria-label="Go to" @change=${(e) => document.getElementById("read-" + e.target.value)?.scrollIntoView()}>${l.map((p) => html`<option value=${p.id}>${p.title}</option>`)}</select>${canSpeak() ? html`${btn(R.on ? "Pause" : R.at === null ? "Read aloud" : "Go on", flip, { i: R.on ? "pause" : "speaker-high", k: "aloud" })}<span class="pop-at">${ib("sliders-horizontal", "Voice and speed", pop("voice"), { open: ui.pop === "voice" })}${ui.pop === "voice" ? voiceBox() : ""}</span>` : ""}</header>
+    <div class=${"reading" + (R.on ? " aloud" : "")} @click=${fromHere}>${l.map((p) => html`<section id=${"read-" + p.id}><h2>${p.title}</h2><div><div class="ink">${raw(toHtml(jsonOf(p.id), { ...k, pics, src: (x) => x.u }))}</div></div><p class="chap-end"><span>End of ${p.title || "this section"}</span></p><div class="row mid">${btn("Write here", () => { pickPage(p.id); shut(); }, { i: "pencil-line", k: "quiet" })}</div></section>`)}</div></div>`;
 };
 const outline = () => {
   const l = pagesOf(ui.proj), here = people();
@@ -215,7 +218,7 @@ const low = (p, l) => {
       <div class="sizer"><span>Text size on this phone</span>${ib("minus", "Smaller on this screen", zoom(-0.1))}<b>${Math.round(S.zoom * 100)}%</b>${ib("plus", "Larger on this screen", zoom(0.1))}</div><p class="hint">${num(words(ui.proj))} words in the whole project. Everything is saved as you type.</p></div>` : ""}${ui.pop === "look" ? lookBox(l) : ui.pop === "sprint" ? html`<div class="pop menu">${[5, 10, 15, 25].map((m) => html`<button type="button" @click=${() => { ui.pop = ""; startSprint(m); }}>${m} minutes</button>`)}</div>` : ""}</span>`;
 };
 export const write = () => {
-  if (!list(sp.projects).length) return html`<div class="page"><div class="empty"><h3>Start with a project</h3><p>A project holds your chapters, scenes and notes. It can be a novel, a roleplay or a page of poems.</p>${btn("New project", newProject, { k: "main", i: "plus" })}</div></div>`;
+  if (!list(sp.projects).length) return html`<div class="page">${empty("Start with a project", "A project holds your chapters, scenes and notes. It can be a novel, a roleplay or a page of poems.", btn("New project", newProject, { k: "main", i: "plus" }), "book")}</div>`;
   if (!get(sp.projects, ui.proj)) pickProject(list(sp.projects)[0].id);
   /* opened before its sections arrived from the other person, or the open one is gone: go to the first that is there */
   if (get(sp.pages, ui.page)?.proj !== ui.proj && pagesOf(ui.proj).length) pickProject(ui.proj);
@@ -239,6 +242,6 @@ export const write = () => {
         ${ib("clock-counter-clockwise", "Older versions", () => { version(p.id, "auto"); ui.old = p.id; draw(); })}
         ${ib("minus", "Smaller on this screen", () => { S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(1)); save(); draw(); })}${ib("plus", "Larger on this screen", () => { S.zoom = Math.min(2, +(S.zoom + 0.1).toFixed(1)); save(); draw(); })}
         <span class="pop-at up">${ib("paint-brush", "Look of the page", pop("look"), { open: ui.pop === "look" })}${ui.pop === "look" ? lookBox(l) : ""}</span>`}
-      </footer>${sprint()}` : html`<div class="page"><div class="empty"><h3>This project is empty</h3><p>Add a chapter or import a file.</p><div class="row mid">${btn("First chapter", () => { pickPage(addPage(ui.proj, "Chapter one")); draw(); }, { k: "main", i: "plus" })}${btn("Import files", () => importFiles(ui.proj), { i: "upload-simple" })}</div></div></div>`}
+      </footer>${sprint()}` : html`<div class="page"><div class="empty">${drawing("book")}<h3>This project is empty</h3><p>Add a chapter or import a file.</p><div class="row mid">${btn("First chapter", () => { pickPage(addPage(ui.proj, "Chapter one")); draw(); }, { k: "main", i: "plus" })}${btn("Import files", () => importFiles(ui.proj), { i: "upload-simple" })}</div></div></div>`}
     </div></div>`;
 };
