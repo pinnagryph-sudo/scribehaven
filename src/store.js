@@ -90,13 +90,13 @@ export async function openSpace(code) {
   sp?.idb.destroy();
   sp?.doc.destroy();
   const m = (n) => doc.getMap(n);
-  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), times: m("times"), lines: m("lines"), arcs: m("arcs"), gone: m("gone"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
+  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), times: m("times"), lines: m("lines"), arcs: m("arcs"), gone: m("gone"), reacts: m("reacts"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
   hold(sp);
   sp.writers.set(String(doc.clientID), S.pid);
   S.cur = code;
   const i = info();
   if (i) i.at = Date.now();
-  Object.assign(ui, { page: "", proj: "", char: "", world: "", look: "", tie: null, peek: null, map: "", tree: "", fam: "", kin: "", lay: "" });
+  Object.assign(ui, { page: "", proj: "", char: "", world: "", look: "", tie: null, peek: null, map: "", tree: "", fam: "", kin: "", lay: "", msg: "", reply: "" });
   const p = list(sp.projects)[0];
   if (p) pickProject(p.id);
   let soon = 0;

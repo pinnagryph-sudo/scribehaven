@@ -26,6 +26,7 @@ import { NAME } from "./name.js";
 import { photos, lightbox, music, settings, setMe, pace } from "./views/more.js";
 import { side } from "./views/side.js";
 import { remarkBox, remarkTip } from "./views/talk.js";
+import { listenReacts } from "./reacts.js";
 import { hearRemarks, newRemarks } from "./remarks.js";
 import { visit } from "./since.js";
 import "./fonts.js";
@@ -147,7 +148,7 @@ function paint() {
 let before = null;
 onDraw(paint);
 onSpace({
-  open() { sweep(); start(); watch(); tellMe(); listen(); hearRemarks(); sp.notes.observeDeep(() => paintTalk()); sp.people.observeDeep(() => { tellApart(); if (S.who) repaint(); }); sp.given.observe(news); },
+  open() { sweep(); start(); watch(); tellMe(); listen(); hearRemarks(); listenReacts(); sp.notes.observeDeep(() => paintTalk()); sp.people.observeDeep(() => { tellApart(); if (S.who) repaint(); }); sp.given.observe(news); },
   close() { close(); if (sp) { index(); save(); leaveSpace(); stop(); } },
 });
 async function begin() {

@@ -26,9 +26,9 @@ export const whose = () => folk().find((p) => p.pid === sp.now.get("turn"));
 
 const post = (o) => { const id = uid(); sp.chat.push([{ id, by: S.pid, n: S.nick || "Someone", c: S.color, at: Date.now(), ...o }]); return id; };
 /* a message goes to the devices of everyone who isn't looking at the app right now, unless they don't want that */
-export const talk = (t) => {
+export const talk = (t, to) => {
   t = t.trim().slice(0, 4000); if (!t) return;
-  const id = post({ t }), up = new Set(people().filter((p) => !p.away).map((p) => like(p.nick))), mine = like(S.nick); seen();
+  const id = post(to ? { t, re: { id: to.id, n: str(to.n, "Someone").slice(0, 30), t: str(to.t).slice(0, 160) } } : { t }), up = new Set(people().filter((p) => !p.away).map((p) => like(p.nick))), mine = like(S.nick); seen();
   if (info()?.open) for (const d of list(sp.people)) if (d.bell && !d.hush && !isMe(d.id) && like(d.nick) !== mine && !up.has(like(d.nick))) ringThem(d, { k: "chat", id, who: S.nick || "Someone", c: S.color, t: t.slice(0, 300), space: info().name, code: sp.code });
 };
 let last = 0;
