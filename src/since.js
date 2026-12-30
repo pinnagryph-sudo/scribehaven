@@ -43,7 +43,7 @@ const work = () => {
   l.push(...people.values());
   for (const w of list(sp.world)) { const t = touched(sp.world, w.id); if (t) l.push({ k: "world", who: nick(t.pid), id: w.id, name: str(w.name) || "No name", fresh: t.made }); }
   const many = (k, map, ok = () => true) => { const m = new Map(); for (const x of list(map)) { const n = ok(x) && newer(map._map.get(x.id)); if (n) m.set(nick(n[0]), (m.get(nick(n[0])) || 0) + 1); } for (const [who, n] of m) l.push({ k, who, n }); };
-  many("photo", sp.media, (x) => x.section !== "Cover"); many("edit", sp.notes, (x) => x.kind === "edit" && get(sp.pages, x.page)); many("note", sp.notes, (x) => x.kind !== "edit" && get(sp.pages, x.to ? get(sp.notes, x.to)?.page : x.page)); many("track", sp.tracks); many("time", sp.times);
+  many("photo", sp.media, (x) => x.section !== "Cover"); many("edit", sp.notes, (x) => x.kind === "edit" && get(sp.pages, x.page)); many("note", sp.notes, (x) => x.kind !== "edit" && get(sp.pages, x.to ? get(sp.notes, x.to)?.page : x.page)); many("track", sp.tracks); many("time", sp.times); many("line", sp.lines);
   const m = new Map(); for (const x of messages()) if (x.at > b.at && !isMe(x.by) && x.k !== "nudge") m.set(nick(x.by), (m.get(nick(x.by)) || 0) + 1); for (const [who, n] of m) l.push({ k: "chat", who, n });
   return l;
 };

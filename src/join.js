@@ -1,5 +1,6 @@
 /* Several projects become one: the text, and everything that belongs to it. Nothing people wrote gets lost on the way. */
 import { sp, get, put, list, pagesOf, text, str, S, save } from "./store.js";
+import { linesFor, linesOf } from "./plot.js";
 
 const join1 = (from, into) => {
   const was = get(sp.projects, from), name = str(was.title) || "Untitled";
@@ -24,6 +25,10 @@ const join1 = (from, into) => {
   const known = new Set(list(sp.ties).filter((t) => t.proj === into).map((t) => `${t.a}|${t.b}|${t.type}|${t.label || ""}`));
   for (const t of list(sp.ties).filter((x) => x.proj === from)) { if (known.has(`${t.a}|${t.b}|${t.type}|${t.label || ""}`)) sp.ties.delete(t.id); else put(sp.ties, t.id, { proj: into }); }
   for (const e of list(sp.times).filter((x) => x.proj === from)) put(sp.times, e.id, { proj: into });
+  /* two storylines with the same name become one */
+  const twin = new Map(linesOf(from).map((l) => [l.id, linesOf(into).find((x) => str(x.name).toLowerCase() === str(l.name).toLowerCase())?.id]));
+  for (const [id, same] of twin) if (same) { addText(id, same, ""); sp.lines.delete(id); } else put(sp.lines, id, { proj: into });
+  for (const p of pagesOf(into)) if (p.lines) put(sp.pages, p.id, { lines: [...new Set(str(p.lines).split(" ").map((x) => twin.get(x) || x))].join(" ") });
   for (const w of list(sp.world).filter((x) => x.proj === from)) put(sp.world, w.id, { proj: into });
   for (const m of list(sp.media)) if (m.proj === from || m.owner === from) put(sp.media, m.id, { proj: m.proj === from ? into : m.proj, owner: m.owner === from ? into : m.owner });
   for (const s of list(sp.spots).filter((x) => x.id.startsWith(from + "|"))) { const to = into + s.id.slice(from.length); if (!sp.spots.has(to)) put(sp.spots, to, { x: s.x, y: s.y }); sp.spots.delete(s.id); }
@@ -40,4 +45,4 @@ export const joinProjects = (froms, into, title) => sp.doc.transact(() => {
   save();
 });
 /* a section that ended up in the wrong story */
-export const sendPage = (id, into) => { const l = pagesOf(into); put(sp.pages, id, { proj: into, order: Math.max(0, ...l.map((p) => p.order ?? 0)) + 1000 }); };
+export const sendPage = (id, into) => { const l = pagesOf(into), p = get(sp.pages, id); put(sp.pages, id, { proj: into, ...(p?.lines ? { lines: linesFor(p.lines, into) } : {}), order: Math.max(0, ...l.map((p) => p.order ?? 0)) + 1000 }); };

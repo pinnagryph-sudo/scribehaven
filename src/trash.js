@@ -3,11 +3,11 @@
 import { sp, ui, list, get, put, add, pickProject, str, toast, draw } from "./store.js";
 
 export const DAYS = 30;
-const KINDS = { projects: "Project", pages: "Section", cast: "Character", world: "World entry", times: "Event", media: "Photo" };
+const KINDS = { projects: "Project", pages: "Section", cast: "Character", world: "World entry", times: "Event", media: "Photo", lines: "Storyline" };
 export const kindOf = (g) => KINDS[g.what] || "";
 export const trash = () => list(sp.gone).sort((a, b) => b.at - a.at);
 export const daysLeft = (g) => Math.max(1, Math.ceil((g.at + DAYS * 864e5 - Date.now()) / 864e5));
-const map = (m) => (["projects", "pages", "cast", "looks", "world", "media", "ties", "snaps", "notes", "times"].includes(m) ? sp[m] : null);
+const map = (m) => (["projects", "pages", "cast", "looks", "world", "media", "ties", "snaps", "notes", "times", "lines"].includes(m) ? sp[m] : null);
 
 /* Puts something back. Returns where it went if that isn't where it was */
 export const putBack = (key) => {
@@ -24,7 +24,7 @@ export const putBack = (key) => {
       const t = map(m); if (!t || t.has(id)) continue;
       /* a relationship needs both people. If the other one is deleted too, it waits and comes back with them */
       if (id !== g.ref) {
-        const inBin = (k, x) => bin.find((b) => b.what === k && b.ref === x), who = m === "ties" ? [o.a, o.b] : m === "looks" ? [o.char] : [], gone = who.filter((x) => !live("cast", x)), tale = /^(ties|looks|times)$/.test(m) && o.proj && !live("projects", o.proj) ? o.proj : "";
+        const inBin = (k, x) => bin.find((b) => b.what === k && b.ref === x), who = m === "ties" ? [o.a, o.b] : m === "looks" ? [o.char] : [], gone = who.filter((x) => !live("cast", x)), tale = /^(ties|looks|times|lines)$/.test(m) && o.proj && !live("projects", o.proj) ? o.proj : "";
         const other = gone.map((x) => inBin("cast", x)).find(Boolean) || (tale && inBin("projects", tale));
         if (other) { put(sp.gone, other.id, { recs: [...(get(sp.gone, other.id).recs || []), [m, id, o]] }); continue; }
         if (gone.length) continue;
@@ -41,7 +41,7 @@ export const putBack = (key) => {
 const wipe = (id, page) => { const t = sp.doc.share; if (page && t.has("page:" + id)) { const f = sp.doc.getXmlFragment("page:" + id); f.delete(0, f.length); } for (const n of [...t.keys()]) if (n.startsWith(`f:${id}:`) || n.startsWith(`f:project-${id}:`)) { const x = sp.doc.getText(n); x.delete(0, x.length); } };
 export const forever = (key) => sp.doc.transact(() => {
   const g = get(sp.gone, key); if (!g) return;
-  for (const [m, id] of g.recs || []) if (/^(projects|pages|cast|looks|world|times)$/.test(m) && !sp[m].has(id)) wipe(id, m === "pages");
+  for (const [m, id] of g.recs || []) if (/^(projects|pages|cast|looks|world|times|lines)$/.test(m) && !sp[m].has(id)) wipe(id, m === "pages");
   sp.gone.delete(key);
 });
 /* once whenever a space is opened */

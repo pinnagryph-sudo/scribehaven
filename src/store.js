@@ -88,7 +88,7 @@ export async function openSpace(code) {
   sp?.idb.destroy();
   sp?.doc.destroy();
   const m = (n) => doc.getMap(n);
-  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), times: m("times"), gone: m("gone"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
+  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), times: m("times"), lines: m("lines"), gone: m("gone"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
   hold(sp);
   sp.writers.set(String(doc.clientID), S.pid);
   S.cur = code;
@@ -187,7 +187,7 @@ export const drop = (what, id) => sp.doc.transact(() => {
     list(sp.times).filter((x) => x.page === p.id).forEach((x) => clear("times", x, "page")); out("pages", p);
   };
   const n = what === "projects" ? pagesOf(id).length : 0;
-  if (what === "projects") { pagesOf(id).forEach((p) => page(p)); gone("looks", (x) => x.proj === id); gone("times", (x) => x.proj === id); list(sp.world).filter((x) => x.proj === id).forEach((x) => clear("world", x, "proj")); }
+  if (what === "projects") { pagesOf(id).forEach((p) => page(p)); gone("looks", (x) => x.proj === id); gone("times", (x) => x.proj === id); gone("lines", (x) => x.proj === id); list(sp.world).filter((x) => x.proj === id).forEach((x) => clear("world", x, "proj")); }
   if (what === "cast") { gone("looks", (x) => x.char === id); gone("ties", (x) => x.a === id || x.b === id); }
   if (what === "cast" || what === "world" || what === "projects") gone("media", (x) => x.owner === id);
   if (what === "pages") page(me, true); else out(what, me);

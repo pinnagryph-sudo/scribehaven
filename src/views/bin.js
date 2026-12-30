@@ -4,7 +4,7 @@ import { sp, ui, draw, toast, str } from "../store.js";
 import { trash, putBack, forever, daysLeft, kindOf, DAYS } from "../trash.js";
 
 export const openBin = () => { ui.bin = true; ui.pop = ""; draw(); };
-const ICONS = { projects: "book-open", pages: "files", cast: "users-three", world: "globe-hemisphere-west", media: "images", times: "path" };
+const ICONS = { projects: "book-open", pages: "files", cast: "users-three", world: "globe-hemisphere-west", media: "images", times: "path", lines: "kanban" };
 export const binBox = () => {
   if (!ui.bin || !sp) return "";
   const l = trash(), shut = () => { ui.bin = false; draw(); };

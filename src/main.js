@@ -1,5 +1,7 @@
 import { PLACES, GROUPED, inBar, notInBar, barBox } from "./views/bar.js";
 import { timeline, momentBox, openEvent } from "./views/timeline.js";
+import { plot, cardBox, lineBox, openCard } from "./views/plot.js";
+import { sumOf } from "./plot.js";
 import "./style.css";
 import { html, render, icon, btn, ib, live, face, num, nothing, repeat, realityName, files } from "./ui.js";
 import { S, sp, ui, info, save, draw, onDraw, onSpace, onOther, go, openSpace, newSpace, joinSpace, list, get, text, toast, pickProject, pickPage, COLORS, ask, str, words, index } from "./store.js";
@@ -42,10 +44,14 @@ import { U, update, later, offered, installer, begin as beginUpdates, alive } fr
 import { goTo, place } from "./where.js";
 import { watch as watchPage } from "./views/watch.js";
 
-const VIEWS = Object.fromEntries(Object.entries({ desk, library, write, cast, ties: map, world, timeline, photos, prompts, glossary, music, watch: watchPage, settings }).map(([k, f]) => [k, [f, ...PLACES[k]]]));
-const nav = (k) => html`<li><button type="button" aria-current=${ui.view === k ? "page" : nothing} @click=${() => { go(k, k === "cast" ? { char: "", look: "" } : k === "world" ? { world: "" } : k === "prompts" ? { sparks: false } : {}); ui.sheet = false; }}>${icon(VIEWS[k][2])}<span>${VIEWS[k][1]}</span></button></li>`;
+const VIEWS = Object.fromEntries(Object.entries({ desk, library, write, cast, ties: map, world, plot, timeline, photos, prompts, glossary, music, watch: watchPage, settings }).map(([k, f]) => [k, [f, ...PLACES[k]]]));
+const groupOf = (k) => GROUPED.find(([, l]) => l.includes(k))?.[0] || "App";
+const nav = (k) => html`<li data-g=${groupOf(k)}><button title=${slim() ? VIEWS[k][1] : nothing} type="button" aria-current=${ui.view === k ? "page" : nothing} @click=${() => { go(k, k === "cast" ? { char: "", look: "" } : k === "world" ? { world: "" } : k === "prompts" ? { sparks: false } : {}); ui.sheet = false; }}>${icon(VIEWS[k][2])}<span>${VIEWS[k][1]}</span></button></li>`;
 const openSide = (t) => { if (t) S.sideTab = t; if (phone()) ui.sheet = true; else { S.side = true; ui.sideAsk = true; } save(); draw(); };
 /* the side stays away while there is nothing to show in it, unless someone asks for it */
+/* a narrow window starts with only the icons in the menu, until somebody chooses. Next to a video that is so in wider ones too, because it needs the room */
+const small = matchMedia("(max-width:1320px)"), snug = matchMedia("(max-width:1599px)"); for (const m of [small, snug]) m.addEventListener("change", () => draw());
+const slim = () => S.slim ?? (small.matches || (ui.view === "watch" && snug.matches));
 const sideOn = () => S.side && (ui.sideAsk || !!(sp.cast.size || sp.world.size || sp.media.size || sp.chat.length || sp.notes.size || people().length || (ui.proj && text("project-" + ui.proj, "notes").length)));
 const flipSide = () => { S.side = ui.sideAsk = !sideOn(); S.focus = ui.cinema = false; save(); draw(); };
 
@@ -104,6 +110,8 @@ const search = () => {
   if (q) for (const r of realities()) if (r.toLowerCase().includes(q)) push("users-three", `Everyone in ${r}`, "Characters of this reality", () => go("cast", { char: "", real: r }));
   for (const w of list(sp.world)) if (q && Object.values(w).filter((v) => typeof v === "string").join(" ").toLowerCase().includes(q)) push("globe-hemisphere-west", w.name || "No name", w.kind, () => go("world", { world: w.id }));
   for (const t of list(sp.times)) if (q && `${str(t.title)} ${str(t.when)} ${text(t.id, "notes")}`.toLowerCase().includes(q)) push("path", str(t.title) || "No name", [str(t.when), "Timeline"].filter(Boolean).join(" · "), () => openEvent(t.id));
+  if (q) for (const p of list(sp.pages)) { const s = p.kind === "notes" ? "" : sumOf(p.id); if (s.toLowerCase().includes(q)) push("kanban", p.title || "Untitled", `Plot card · ${s.slice(0, 90)}`, () => { pickProject(p.proj); go("plot"); openCard(p.id); }); }
+  for (const l of list(sp.lines)) if (q && str(l.name).toLowerCase().includes(q)) push("kanban", l.name, "Storyline", () => { pickProject(l.proj); S.plot = "lines"; go("plot"); });
   for (const { p, t } of cache.l) { const at = q ? t.toLowerCase().indexOf(q) : -1; if (q ? at >= 0 || str(p.title).toLowerCase().includes(q) : true) push("pencil-line", p.title || "Untitled", at >= 0 ? `…${t.slice(Math.max(0, at - 40), at + 80).replace(/\n/g, " ")}…` : get(sp.projects, p.proj)?.title || "", () => { pickProject(p.proj); pickPage(p.id); go("write"); }); }
   if (q) for (const m of list(sp.media)) if (isPic(m) && `${m.cap} ${m.section}`.toLowerCase().includes(q)) push("image", m.cap || m.section, "Photo", () => { ui.shot = m.id; });
   if (q.length > 1) for (const w of terms(q).slice(0, 6)) push("book-bookmark", w.t, "In the glossary", () => openTerm(w.t));
@@ -126,9 +134,9 @@ function paint() {
   track();
   const [view] = VIEWS[ui.view] || VIEWS.desk, wr = ui.view === "write", foc = (wr && S.focus) || (ui.view === "watch" && ui.cinema), showSide = phone() ? ui.sheet : sideOn() && !foc && ui.view !== "settings" && ui.view !== "ties";
   document.body.className = [document.body.classList.contains("video") && "video", foc && "focus", showSide && "with-side", P.t && "with-dock"].filter(Boolean).join(" ");
-  render(html`<div class="app">${top()}<nav class="rail" aria-label="Main">${GROUPED.map(([n, l]) => html`<ul aria-label=${n || "More"}>${n ? html`<li class="rail-h" aria-hidden="true">${n}</li>` : ""}${l.map(nav)}</ul>`)}</nav><main id="main" class=${ui.view}>${view()}</main>${showSide ? side() : ""}${dock()}
-    <nav class=${"tabs-bottom" + (inBar().includes("ties") ? " long" : "")} aria-label="Main"><ul>${inBar().map(nav)}<li><button type="button" aria-expanded=${String(!!ui.more)} aria-current=${inBar().includes(ui.view) ? nothing : "true"} @click=${() => { ui.more = !ui.more; draw(); }}>${icon("dots-three")}<span>More</span></button></li></ul>${ui.more ? html`<ul class="more-list">${notInBar().map(nav)}<li class="own-bar"><button type="button" @click=${() => { ui.more = false; ui.bar = true; draw(); }}>${icon("sliders-horizontal")}<span>Change this bar</span></button></li></ul>` : ""}</nav></div>
-    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${momentBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${binBox()}${swapBox()}${barBox()}${remarkBox()}${remarkTip()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}${ui.note && ui.act ? html`<button type="button" @click=${() => { const [, f] = ui.act; ui.note = ""; ui.act = null; f(); draw(); }}>${ui.act[0]}</button>` : ""}</div>`, root);
+  render(html`<div class="app">${top()}<nav class=${"rail" + (slim() ? " slim" : "")} aria-label="Main">${GROUPED.map(([n, l]) => html`<ul aria-label=${n || "More"}>${n ? html`<li class="rail-h" aria-hidden="true">${n}</li>` : ""}${l.map(nav)}${n ? "" : html`<li><button type="button" class="fold" title=${slim() ? "Show the names" : "Only show the icons"} @click=${() => { S.slim = !slim(); save(); draw(); }}>${icon(slim() ? "caret-line-right" : "caret-line-left")}<span>${slim() ? "Show the names" : "Icons only"}</span></button></li>`}</ul>`)}</nav><main id="main" class=${ui.view}>${view()}</main>${showSide ? side() : ""}${dock()}
+    <nav class=${"tabs-bottom" + (inBar().includes("ties") ? " long" : "")} aria-label="Main"><ul>${inBar().map(nav)}<li><button type="button" aria-expanded=${String(!!ui.more)} aria-current=${inBar().includes(ui.view) ? nothing : "true"} @click=${() => { ui.more = !ui.more; draw(); }}>${icon("dots-three")}<span>More</span></button></li></ul>${ui.more ? html`<ul class="more-list">${GROUPED.map(([n, l]) => { const m = l.filter((k) => notInBar().includes(k)); return m.length ? html`${n ? html`<li class="more-h" aria-hidden="true">${n}</li>` : ""}${m.map(nav)}` : ""; })}<li class="own-bar"><button type="button" @click=${() => { ui.more = false; ui.bar = true; draw(); }}>${icon("sliders-horizontal")}<span>Change this bar</span></button></li></ul>` : ""}</nav></div>
+    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${momentBox()}${cardBox()}${lineBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${binBox()}${swapBox()}${barBox()}${remarkBox()}${remarkTip()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}${ui.note && ui.act ? html`<button type="button" @click=${() => { const [, f] = ui.act; ui.note = ""; ui.act = null; f(); draw(); }}>${ui.act[0]}</button>` : ""}</div>`, root);
   settle(); place(); perch();
   /* a dialog that just opened gets the focus, and gives it back */
   const d = [...root.querySelectorAll("[role=dialog]")].at(-1), k = d ? d.getAttribute("aria-label") : "";

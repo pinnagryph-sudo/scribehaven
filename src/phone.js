@@ -25,7 +25,7 @@ export const perch = () => { const t = ui.pop && phone() && document.querySelect
 vv?.addEventListener("resize", () => { fit(); perch(); }); addEventListener("resize", () => { fit(); requestAnimationFrame(perch); }); document.addEventListener("focusin", () => setTimeout(fit, 50)); document.addEventListener("focusout", () => setTimeout(fit, 50));
 
 /* The back button closes what is open, then goes back to the desk, and only then leaves the app. */
-export const LAYERS = ["dlg", "swap", "bin", "tone", "bar", "moment", "remark", "tip", "addTo", "chosen", "load", "join", "give", "shot", "search", "pics", "old", "exp", "read", "edit", "cover", "invite", "pop", "kin", "queue", "tie", "sheet", "drawer", "more", "hunt", "styling", "charEdit"];
+export const LAYERS = ["dlg", "swap", "bin", "tone", "bar", "line", "card", "moment", "remark", "tip", "addTo", "chosen", "load", "join", "give", "shot", "search", "pics", "old", "exp", "read", "edit", "cover", "invite", "pop", "kin", "queue", "tie", "sheet", "drawer", "more", "hunt", "styling", "charEdit"];
 const open = () => LAYERS.filter((x) => ui[x] && (x !== "tie" || ui.view === "ties") && (x !== "queue" || (ui.view === "watch" && phone() && innerHeight > innerWidth)) && (!/^(hunt|styling)$/.test(x) || ui.view === "write") && (x !== "styling" || phone()) && (x !== "charEdit" || (ui.view === "cast" && ui.charEdit === ui.char)));
 export const shutOne = () => { const k = open()[0]; if (k === "hunt") import("./views/hunt.js").then((m) => m.shutHunt()); if (k) ui[k] = ["hunt", "addTo", "chosen", "dlg", "load", "join", "give", "tie", "exp", "search", "pics"].includes(k) ? null : ""; return !!k; };
 const inside = () => (ui.view === "cast" && ui.char ? "char" : ui.view === "world" && ui.world ? "world" : "");

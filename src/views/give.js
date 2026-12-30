@@ -3,6 +3,7 @@ import { html, icon, btn, ib, pick, plural, when, menu, realityName, face } from
 import { S, sp, ui, info, save, draw, go, add, put, get, list, uid, str, text, hue, pagesOf, addPage, pickProject, openSpace, newSpace, toast } from "../store.js";
 import { blobOf, keep, urlOf } from "../media.js";
 import { jsonOf, pour, learnNames, whoIsIn } from "../editor.js";
+import { ids as idsIn, planned, whoIn } from "../plot.js";
 import { KINDS } from "../content/world.js";
 
 const nameOf = (x, or) => str(x?.name) || str(x?.title) || or;
@@ -16,7 +17,7 @@ export const offer = (kind, id = "", any = false, fam = null) => {
   if (kind === "story" || kind === "page") {
     const p = kind === "page" ? get(sp.pages, id) : null; g.proj = p ? p.proj : id; g.pages = p ? [p] : pagesOf(id);
     learnNames();
-    const seen = new Set([...g.pages.flatMap((x) => [...whoIsIn(x.id)]), ...(p ? [] : list(sp.times).filter((t) => t.proj === id).flatMap((t) => str(t.who).split(" ")))]);
+    const seen = new Set([...g.pages.flatMap((x) => [...whoIsIn(x.id)]), ...(p ? [] : list(sp.times).filter((t) => t.proj === id).flatMap((t) => str(t.who).split(" "))), ...g.pages.flatMap((x) => [x.place, ...whoIn(x).map((c) => c.id)])]);
     g.cast = list(sp.cast).filter((c) => seen.has(c.id) || (!p && get(sp.looks, `${c.id}|${id}`)));
     g.world = list(sp.world).filter((w) => seen.has(w.id) || (!p && w.proj === id));
   }
@@ -32,7 +33,8 @@ const chosen = (g) => {
   const ties = g.kind === "tree" || (g.kind !== "cast" && g.ties) ? list(sp.ties).filter((t) => ids.has(t.a) && ids.has(t.b) && (!t.proj || reals.has(t.proj))) : [];
   return { cast, ids, world, pages, main, other, looks, reals, ties };
 };
-const hasNotes = (g) => g.kind === "story" && (g.pages.some((p) => p.kind === "notes") || text("project-" + g.proj, "notes").length > 0 || hasTimes(g));
+const hasPlan = (g) => g.pages.some(planned);
+const hasNotes = (g) => (/^(story|page)$/.test(g.kind) && hasPlan(g)) || (g.kind === "story" && (g.pages.some((p) => p.kind === "notes") || text("project-" + g.proj, "notes").length > 0 || hasTimes(g)));
 const hasTimes = (g) => g.kind === "story" && list(sp.times).some((t) => t.proj === g.proj);
 /* everything is read here first, because opening the other space closes this one */
 async function gather(g) {
@@ -41,11 +43,12 @@ async function gather(g) {
   const media = list(sp.media).filter((m) => m.id === (g.kind === "photo" ? g.id : "") || covers.has(m.id) || said.includes(`"${m.id}"`) || worlds.has(m.owner) || (c.ids.has(m.owner) && (!m.proj || c.reals.has(m.proj))));
   const notes = {}, note = (id) => { const t = text(id, "notes").toString(); if (t) notes[id] = t; };
   [...c.cast, ...c.looks, ...c.world].forEach((x) => note(x.id)); const times = project && g.kind === "story" && g.notes ? list(sp.times).filter((t) => t.proj === project.id) : []; times.forEach((t) => note(t.id)); if (project && g.kind === "story" && g.notes) note("project-" + project.id);
+  if (g.notes) c.pages.forEach((p) => note(p.id)); const lines = g.notes && project ? list(sp.lines).filter((l) => l.proj === project.id && (g.kind === "story" || c.pages.some((p) => idsIn(p.lines).includes(l.id)))) : []; lines.forEach((l) => note(l.id));
   const every = list(sp.cast), spots = [];
   for (const map of ["all", ...c.reals]) for (const x of c.cast) { const s = get(sp.spots, `${map}|${x.id}`), i = every.findIndex((e) => e.id === x.id); if (s || (map === "all" && g.kind === "tree")) spots.push({ map, id: x.id, x: s?.x ?? 40 + (i % 5) * 192, y: s?.y ?? 40 + ((i / 5) | 0) * 198 }); }
   const names = new Map(c.looks.map((l) => [l.proj, realityName(l)])), blobs = new Map();
   for (const m of media) { const b = await blobOf(m.id); if (b) blobs.set(m.id, b); }
-  return { ...c, docs, times, project, media, notes, spots, names, blobs };
+  return { ...c, plan: g.notes, docs, times, lines, project, media, notes, spots, names, blobs };
 }
 async function send(g, name) {
   if (g.busy) return; g.busy = true; draw();
@@ -74,7 +77,8 @@ async function send(g, name) {
       for (const s of b.spots) if (!had.has(s.id)) put(sp.spots, `${s.map === "all" ? "all" : real.get(s.map)}|${to(s.id)}`, { x: s.x, y: s.y + (s.map === "all" ? shift : 0) });
       for (const m of b.media) { if (had.has(m.id)) continue; const { id: was, ...r } = m; put(sp.media, to(was), { ...r, src: was, owner: to(r.owner) || "board", section: to(r.owner) || r.owner === "board" ? r.section : "Mood board", proj: real.get(r.proj) || "" }); }
       const lastTime = list(sp.times).at(-1)?.order ?? 0; b.times.forEach((t, i) => { const { id: was, ...r } = t, now = uid(); add(sp.times, { ...r, proj, page: to(r.page), who: str(r.who).split(" ").map(to).filter(Boolean).join(" "), order: lastTime + (i + 1) * 1000 }, now); note(was, now); });
-      for (const { p } of b.docs) { const { id: was, ...r } = p; put(sp.pages, to(was), { ...r, proj }); }
+      for (const l of b.lines) { const { id: was, ...r } = l, now = uid(); id.set(was, now); add(sp.lines, { ...r, proj }, now); note(was, now); }
+      for (const { p } of b.docs) { const { id: was, pov, place, who, lines, ...r } = p, many = (x) => idsIn(x).map(to).filter(Boolean).join(" "); put(sp.pages, to(was), { ...r, proj, ...(b.plan ? { pov: to(pov), place: to(place), who: many(who), lines: many(lines) } : {}) }); note(was, to(was)); }
       if (gid) put(sp.given, gid, { kind: g.kind === "page" ? "story" : g.kind, ref: g.kind === "tree" ? gid : proj || to(g.id), t: g.t, n: S.nick, by: S.pid, at: now, order: now, c: b.cast.length, who: g.kind === "tree" ? b.cast.map((c) => to(c.id)).join(" ") : "" });
     });
     for (const { p, doc } of b.docs) { let d = doc; for (const m of b.media) d = d.replaceAll(`"${m.id}"`, `"${to(m.id)}"`); pour(to(p.id), JSON.parse(d)); }
@@ -93,7 +97,7 @@ export const giveBox = () => {
     <p>${g.any ? "After this, they're two separate copies. If you change one, the other won't change." : "Everyone in the shared space can read and change the copy. Your original is still private, and nothing you change in it later will be shared."}</p>
     ${l.length ? pick(g.any ? "Copy it to" : "Share it in", g.to, [...l, ["+", "A new shared space…"]], (v) => set({ to: v })) : ""}
     ${g.to === "+" ? html`<label class="f"><span>Name of the new shared space</span><input name="v" maxlength="80" placeholder="Our space" autocomplete="off" /></label>` : before ? html`<p class="hint">You shared this here before (${when(before)}). This makes another copy.</p>` : ""}
-    ${extra && (g.cast.length || g.world.length || hasNotes(g)) ? html`<fieldset class="along"><legend>${g.kind === "tree" ? "Who is in it" : "What goes with it"}</legend>${[...g.cast, ...g.world].map((x) => tick(!g.no[x.id], (v) => { g.no[x.id] = !v; draw(); }, x.name || "No name", str(x.kind) || str(x.role)))}${pairs ? tick(g.ties, (v) => set({ ties: v }), "Their relationships") : ""}${hasNotes(g) ? tick(g.notes, (v) => set({ notes: v }), hasTimes(g) ? "Notes and timeline" : "Notes for this project") : ""}</fieldset>` : ""}
+    ${extra && (g.cast.length || g.world.length || hasNotes(g)) ? html`<fieldset class="along"><legend>${g.kind === "tree" ? "Who is in it" : "What goes with it"}</legend>${[...g.cast, ...g.world].map((x) => tick(!g.no[x.id], (v) => { g.no[x.id] = !v; draw(); }, x.name || "No name", str(x.kind) || str(x.role)))}${pairs ? tick(g.ties, (v) => set({ ties: v }), "Their relationships") : ""}${hasNotes(g) ? tick(g.notes, (v) => set({ notes: v }), g.kind === "page" ? "Its card from the plot board" : hasPlan(g) ? (hasTimes(g) ? "Notes, plot and timeline" : "Notes and plot") : hasTimes(g) ? "Notes and timeline" : "Notes for this project") : ""}</fieldset>` : ""}
     ${others.length ? tick(g.looks, (v) => set({ looks: v }), "Their other versions", others.join(", ")) : ""}
     ${extra && [...c.cast, ...c.world].some((x) => S.gave?.[`${g.to}|${x.kind ? "world" : "cast"}|${x.id}`]) ? html`<p class="hint">Characters and places you already shared there aren't copied again.</p>` : ""}
     ${g.kind === "cast" && list(sp.ties).some((t) => t.a === g.id || t.b === g.id) ? html`<p class="hint">This doesn't include relationships. To share those, share the family tree.</p>` : ""}

@@ -8,6 +8,7 @@ import { TYPES } from "./ties.js";
 import { parts, setParts, house, housePeople, lastNames, flat } from "../names.js";
 import { offer, isPrivate } from "./give.js";
 import { momentsOf } from "./timeline.js";
+import { cardsOf } from "./plot.js";
 
 const idea = (k) => (v) => personIdea(k, v);
 const KEYS = { personality: "Personality", voice: "Voice", wants: "Wants", fears: "Fears", secret: "Secret", flaw: "Flaw", quirk: "Habit" };
@@ -42,7 +43,7 @@ const sheetOf = (c) => {
       ${looks.length ? tabs : ""}
       ${l.length ? html`<dl class="facts">${l.map(([k, x, long]) => html`<div class=${long ? "long" : ""}><dt>${k}</dt><dd>${x}</dd></div>`)}</dl>` : html`<p>Nothing is filled in yet. Tap Edit to add looks, personality, secrets and notes.</p>`}
       ${bonds}<h3>Photos${at ? ` in ${realityName(at)}` : ""}</h3>${(shown.length ? shown : ["Portraits"]).map((s) => album(s, pics(s), { owner: c.id, proj: own, section: s }))}
-      ${momentsOf(c.id)}<h3>Where they appear</h3>${appears(c.id)}</div>`;
+      ${cardsOf(c.id)}${momentsOf(c.id)}<h3>Where they appear</h3>${appears(c.id)}</div>`;
   }
   return html`<div class="page person">${top}
     <header class="who"><button type="button" class="portrait" aria-label="Choose a portrait" @click=${setCover}>${face(cover, c.name, "xl", hue(c.id))}</button><div><input class="name" aria-label="Name" placeholder="Their name" .value=${live(str(c.name))} @input=${(e) => put(sp.cast, c.id, { name: e.target.value.slice(0, 80) })} />

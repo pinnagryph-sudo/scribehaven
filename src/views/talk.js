@@ -77,6 +77,7 @@ const LIST = {
   world: (x) => ["globe-hemisphere-west", `${x.who} ${x.fresh ? "added" : "changed"} ${x.name}`, "World", () => go("world", { world: x.id })],
   photo: (x) => ["image", `${x.who} added ${plural(x.n, "photo")}`, "", () => go("photos")],
   time: (x) => ["path", `${x.who} added ${plural(x.n, "event")} to the timeline`, "", () => go("timeline")],
+  line: (x) => ["kanban", `${x.who} added ${plural(x.n, "storyline")}`, "", () => { S.plot = "lines"; go("plot"); }],
   track: (x) => ["music-notes", `${x.who} added ${plural(x.n, "track")}`, "", () => go("music")],
 };
 const stop = () => { enough(); ui.news = false; paintWho(); draw(); };
