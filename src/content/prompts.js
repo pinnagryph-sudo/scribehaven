@@ -1,4 +1,5 @@
 /* Prompts: the lines and the engine come from Scriptorium (see tools/from-scriptorium.mjs) and are fetched when first needed. */
+import { BETWEEN, clashes, relations } from "./between.js";
 import { draw } from "../store.js";
 
 export const GENRES = [["literary", "Literary fiction"], ["contemporary", "Contemporary"], ["fantasy", "Fantasy"], ["magic", "Magic & witchcraft"], ["dark-fantasy", "Dark fantasy"], ["magical-realism", "Magical realism"], ["fairytale", "Fairytale"], ["worldbuilding", "Worldbuilding"], ["scifi", "Sci-fi"], ["scifi-thriller", "Sci-fi thriller"], ["romance", "Romance"], ["romantasy", "Romantasy"], ["supernatural-romance", "Supernatural romance"], ["shifter-romance", "Shifter romance"], ["scifi-romance", "Sci-fi romance"], ["supernatural", "Supernatural"], ["shifters", "Shifters"], ["supernatural-mystery", "Supernatural mystery"], ["supernatural-thriller", "Supernatural thriller"], ["gothic", "Gothic"], ["horror", "Horror"], ["mystery", "Mystery"], ["thriller", "Thriller"], ["adventure", "Adventure"], ["ya", "Young adult"], ["nonfiction", "Non-fiction"], ["erotica", "Erotica"], ["dark", "Dark"], ["omegaverse", "Omegaverse"], ["dark-romance", "Dark romance"], ["paranormal-erotica", "Paranormal erotica"], ["shifter-erotica", "Shifter erotica"], ["fantasy-erotica", "Fantasy erotica"]];
@@ -56,17 +57,22 @@ export const fits = (genre, ages, role = "") => {
 export const isAdult = (genre) => !!E?.genreById(genre)?.adult;
 export const grownUps = (genre) => { const g = E?.genreById(genre); return !!(g?.adult || g?.adultsOnly); };
 const one = (l) => l[(Math.random() * l.length) | 0], inThe = (n) => "in " + n.replace(/^The /, "the ");
-/* what can't happen between two who are a couple already */
-const NEW_LOVE = /stranger|one[- ]night|\brival|\bex\b|years ago|friend|neighbor|a beginning:|they part|anonymous|(blind|first) date|first kiss|\bspouse|marr(y|ies|ied|iage)|fake|pretend|fall(s|ing)? (for|in love)|drawn to|crush|matchmak/i;
-/* people: [{ name, ties: [{ name, how }] }], places: [name] */
-export const mine = (genre, people, places, first) => {
-  const who = first ? people[0] : one(people), use = { twist: true, heat: true, ending: true, consent: true }; let p;
-  const other = who && (who.ties.length ? one(who.ties) : one(people.filter((x) => x !== who && !who.no.has(x.id))));
+/* people: [{ id, name, no, ties: [{ id, name, how, type }] }], places: [name]. want: who it is about (who), who else is there (other, "-" for nobody) and what they are to each other in this prompt (rel, "?" for any) */
+export const mine = (genre, people, places, want = {}) => {
+  const use = { twist: true, heat: true, ending: true, consent: true }, grown = grownUps(genre), alone = want.other === "-", you = alone ? null : people.find((x) => x.id === want.other), can = (a, b) => a !== b && !a.no.has(b.id);
+  const who = people.find((x) => x.id === want.who) || one(you ? people.filter((x) => can(x, you)) : people), tie = (b) => (b ? who.ties.find((t) => t.id === b.id) : null);
+  let other = null, rel = "", how = "", p;
+  if (who && !alone) {
+    const all = people.filter((x) => can(who, x)), known = all.filter(tie);
+    /* those who mean something to each other come up more often, but not always */
+    other = you && can(who, you) ? you : one(!want.rel && known.length && Math.random() < 0.65 ? known : all) || null;
+    if (other) { const t = tie(other); if (want.rel) { rel = want.rel === "?" ? one(relations(grown))[0] : want.rel; how = BETWEEN[rel][1](who.name); } else if (t) { rel = t.type; how = t.how; } }
+  }
   /* some events bring their own place along. With places of one's own, those are the exception */
-  for (let i = 0; i < 40; i++) { p = E.makePrompt({ genre }, { genre: true }); if (other?.pair && NEW_LOVE.test([p.conflict, p.twist, p.ending].join(" | "))) continue; if (p.setting || !places.length || i > 12) break; }
-  if (other?.pair) for (const k of ["twist", "ending"]) if (NEW_LOVE.test(p[k] || "")) p[k] = "";
+  for (let i = 0; i < 40; i++) { p = E.makePrompt({ genre }, { genre: true }); if (clashes(rel, [p.conflict, p.when, p.twist, p.ending].join(" | "))) continue; if (p.setting || !places.length || i > 12) break; }
+  for (const k of ["twist", "ending"]) if (clashes(rel, p[k] || "")) p[k] = "";
   if (who) p.character = who.name;
   if (p.setting && places.length && Math.random() < 0.8) p.setting = inThe(one(places));
-  const [head, ...rest] = [E.promptParts({ ...p, shown: [] }).main, say({ ...p, use })];
-  return head + (other ? `\nWith: ${other.name}${other.how ? `, ${other.how}` : ""}.` : p.other && !who ? "\n" + line("With", p.other) : "") + rest[0].slice(head.length);
+  const head = E.promptParts({ ...p, shown: [] }).main, rest = say({ ...p, use }).slice(head.length), more = BETWEEN[rel]?.[2];
+  return head + (other ? `\nWith: ${other.name}${how ? `, ${how}` : ""}.${more ? "\n" + line("Between them", one(more)) : ""}` : p.other && !who ? "\n" + line("With", p.other) : "") + rest;
 };

@@ -1,0 +1,29 @@
+/* What two characters can be to each other in one prompt, whatever they are in the relationship map. Each has: the name in the menu, how it reads after the second name, what could stand between them, and "kin" if it never belongs in romance and 18+. */
+export const BETWEEN = {
+  strangers: ["Strangers", (a) => `a stranger to ${a}`, ["one of them already knows the other's name", "they each took the wrong coat", "they have one night to get along and no reason to", "one of them is being followed, and the other notices first"]],
+  friend: ["Friends", (a) => `a friend of ${a}`, ["one of them has kept a secret for the other too long", "they made a promise years ago, and it's due", "one of them is leaving and hasn't said so", "a favor has got out of hand"]],
+  best: ["Best friends", (a) => `best friend of ${a}`, ["everyone thinks they're a couple, and only one of them laughs", "one of them wants more and would never say it", "they stopped talking for a year and don't mention it", "one of them lied to protect the other"]],
+  crush: ["Secretly in love", (a) => `secretly in love with ${a}`, ["there is a letter that was never sent", "somebody else has noticed", "every excuse to stay is getting thinner", "the other one asks for advice about someone new"]],
+  rival: ["Rivals", (a) => `rival of ${a}`, ["they want the same thing, and only one can have it", "each keeps a list of the other's mistakes", "they work better together than either admits", "one of them let the other win"]],
+  enemy: ["Enemies", (a) => `enemy of ${a}`, ["they need each other until morning", "one of them has the other's life in their hands", "the reason they fell out was a lie", "a truce has one rule, and it's about to be broken"]],
+  ex: ["Exes", (a) => `ex of ${a}`, ["one of them still has the key", "they left the last fight unfinished", "neither has told the new friends about the other", "a shared debt keeps them in touch"]],
+  partner: ["Together", (a) => `together with ${a}`, ["one of them wants to tell everyone", "an old plan and a new offer don't fit together", "they've been careful with each other for weeks", "one of them has a bag packed"]],
+  engaged: ["Engaged", (a) => `engaged to ${a}`, ["one of them has a doubt and can't find the moment", "somebody has come to stop the wedding", "there's a name on the guest list nobody wrote", "the ring belonged to somebody before"]],
+  married: ["Married", (a) => `married to ${a}`, ["they agreed never to bring work home", "one of them found the box in the attic", "it's the first evening alone in months", "they remember their wedding day differently"]],
+  arranged: ["Arranged marriage", (a) => `promised to ${a} by their families`, ["they met once, and it went badly", "the contract has a clause neither was told about", "one of them had other plans", "they agree on nothing except their families"]],
+  fake: ["Pretending to be together", (a) => `pretending to be with ${a}`, ["somebody is testing their story", "one of them has stopped pretending", "they forgot to agree on how they met", "the plan was a week, and that was in spring"]],
+  affair: ["A secret affair", (a) => `in a secret affair with ${a}`, ["somebody has seen them", "one of them is tired of hiding", "the usual place isn't safe anymore", "a gift was left where it could be found"]],
+  work: ["Working together", (a) => `works with ${a}`, ["only one of them will get the credit", "one of them covered for the other", "they have to share a room and a deadline", "one of them has been offered the other's job"]],
+  exfriend: ["Used to be friends", (a) => `once a friend of ${a}`, ["neither knows who should apologize", "one of them kept everything", "they still know each other's tells", "a funeral brings them to the same table"]],
+  sibling: ["Siblings", (a) => `sibling of ${a}`, ["one of them was always the favorite", "they inherit something that can't be split", "one of them came home without warning", "only one remembers what happened that summer"], "kin"],
+  mentor: ["Teacher and student", (a) => `teaches ${a}`, ["the student is getting better than the teacher", "one lesson was left out on purpose", "the last student didn't come back", "they disagree about what the gift is for"], "kin"],
+  guard: ["Protector", (a) => `sworn to protect ${a}`, ["the danger comes from inside the house", "the order has changed, and only one of them knows", "one of them keeps slipping away", "an old wound is hidden and shouldn't be"], "kin"],
+};
+/* The words an idea can use for what people are to each other. An idea that uses one belonging to another relationship doesn't fit */
+const SAYS = {
+  strangers: /stranger|one[- ]night|(blind|first) date|new neighbor|anonymous/i, ex: /\bex(es)?\b|win them back|reunited|they part/i, rival: /\brivals?\b|compet|enem(y|ies)|nemesis/i, friend: /friend/i,
+  spouse: /\bspouse|husband|\bwife\b|their anniversary|their partner/i, wedding: /marr(y|ies|ied|iage)|\bwedding|engaged|\bbride|fianc|vows|bonded/i, fresh: /a beginning:|first kiss|fall(s|ing)? (for|in love)|drawn to|crush|matchmak|years ago/i, fake: /\bfake|pretend/i, kin: /\b(brother|sister|sibling|twin|cousin)s?\b/i,
+};
+const FITS = { strangers: ["strangers", "fresh"], friend: ["friend", "fresh"], best: ["friend", "fresh"], exfriend: ["friend"], crush: ["fresh", "friend"], rival: ["rival", "fresh"], enemy: ["rival", "fresh"], ex: ["ex"], partner: [], engaged: [], married: ["spouse"], arranged: [], fake: ["fake", "fresh"], affair: ["fresh"], work: ["fresh"], sibling: ["kin"], twin: ["kin"], half: ["kin"], step: ["kin"], cousin: ["kin"], mentor: [], guard: [] };
+export const clashes = (rel, t) => !!rel && Object.entries(SAYS).some(([k, r]) => !(FITS[rel] || []).includes(k) && r.test(t));
+export const relations = (grown) => Object.entries(BETWEEN).filter(([, v]) => !grown || !v[3]).map(([k, v]) => [k, v[0]]);

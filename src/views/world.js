@@ -2,6 +2,7 @@ import { promptText, html, icon, btn, ib, live, field, area, album, face, pick, 
 import { sp, ui, draw, go, add, put, get, list, drop, str, text, ask, toast } from "../store.js";
 import { picsOf, addFiles } from "../media.js";
 import { KINDS, SPARKS, idea, spark } from "../content/world.js";
+import { relations } from "../content/between.js";
 import { GENRES, genreName, partsOf, roll, reroll, say, ready, omega, omegaRules, OWN_GENRES, mine, fits, isAdult, grownUps } from "../content/prompts.js";
 import { useSpark } from "./desk.js";
 import { out, bible } from "../files.js";
@@ -38,16 +39,22 @@ const FAR = /^(parent|adopted|sibling|twin|half|step|cousin|guard|mentor)$/;
 const castFor = (genre) => {
   const looks = list(sp.looks), l = list(sp.cast).filter((c) => str(c.name).trim() && fits(genre, [str(c.age), ...looks.filter((k) => k.char === c.id).map((k) => str(k.age))], `${str(c.role)} ${str(c.species)}`)), on = new Map(l.map((c) => [c.id, c])), ties = list(sp.ties), apart = grownUps(genre);
   return l.map((c) => { const all = ties.filter((t) => t.a !== t.b && (t.a === c.id ? on.has(t.b) : t.b === c.id && on.has(t.a))), far = (t) => apart && FAR.test(t.type), id = (t) => (t.a === c.id ? t.b : t.a), no = new Set(all.filter(far).map(id));
-    return { id: c.id, name: str(c.name).trim(), no, ties: all.filter((t) => !no.has(id(t))).map((t) => { const k = TYPES[t.type] || TYPES.other, w = t.b === c.id ? k.name : k.back || k.name; return { name: str(on.get(id(t)).name).trim(), pair: /^(married|engaged|partner)$/.test(t.type), how: str(t.label).trim() || (t.type === "other" ? "" : `${w[0].toLowerCase()}${w.slice(1)} ${str(c.name).trim()}`) }; }) }; });
+    return { id: c.id, name: str(c.name).trim(), no, ties: all.filter((t) => !no.has(id(t))).map((t) => { const k = TYPES[t.type] || TYPES.other, w = t.b === c.id ? k.name : k.back || k.name; return { id: id(t), name: str(on.get(id(t)).name).trim(), type: t.type, how: str(t.label).trim() || (t.type === "other" ? "" : `${w[0].toLowerCase()}${w.slice(1)} ${str(c.name).trim()}`) }; }) }; });
 };
 /* sparks out of your own characters and places */
 const sparks = () => {
   const cast = list(sp.cast), w = list(sp.world); if (of !== sp.code) { of = sp.code; s = null; }
   s ||= { ...spark(cast, w), only: "" };
-  const g = s.genre || "", able = ready(), l = g && able ? castFor(g) : [], who = l.some((c) => c.id === s.who) ? s.who : "";
-  const inGenre = (genre, id) => { setRules(); const all = castFor(genre), me = all.find((c) => c.id === id), places = w.filter((x) => /^(Place|Tavern)$/.test(x.kind) && x.name).map((x) => str(x.name).trim()); return { t: mine(genre, me ? [me, ...(me.ties.length ? [] : all.filter((c) => c !== me))] : all, places, !!me), made: [], only: s.only, genre, who: me ? id : "" }; };
-  const next = (only) => { s = s.genre ? inGenre(s.genre, s.who) : { ...spark(cast, w, only, s.id), only }; draw(); };
-  return html`<div class="row">${pick("Genre", g, [["", "Any genre"], ...(able ? OWN_GENRES : [])], (v) => { s = v ? inGenre(v, s.who) : { ...spark(cast, w, s.only), only: s.only, who: s.who }; draw(); })}${g ? (l.length ? pick("Who it's about", who, [["", "Anyone"], ...l.map((c) => [c.id, c.name])], (v) => { s = inGenre(s.genre, v); draw(); }) : "") : pick("Kind of spark", s.only, [["", "Any kind"], ...SPARKS], next)}</div>
+  const g = s.genre || "", able = ready(), l = g && able ? castFor(g) : [], me = l.find((c) => c.id === s.who), who = me?.id || "", rest = l.filter((c) => c !== me && !me?.no.has(c.id)), rels = relations(grownUps(g));
+  const inGenre = (genre, o = {}) => {
+    setRules(); const n = { who: s.who, other: s.other, rel: s.rel, ...o }, all = castFor(genre), places = w.filter((x) => /^(Place|Tavern)$/.test(x.kind) && x.name).map((x) => str(x.name).trim()), a = all.find((c) => c.id === n.who);
+    /* a choice that another genre or another character doesn't allow is let go */
+    if (!a) n.who = ""; const b = all.find((c) => c.id === n.other); if (n.other !== "-" && (!b || b === a || a?.no.has(b.id))) n.other = ""; if (n.rel && n.rel !== "?" && !relations(grownUps(genre)).some(([k]) => k === n.rel)) n.rel = "";
+    return { t: mine(genre, all, places, n), made: [], only: s.only, genre, ...n };
+  };
+  const next = (only) => { s = s.genre ? inGenre(s.genre) : { ...spark(cast, w, only, s.id), only }; draw(); };
+  return html`<div class="row picks">${pick("Genre", g, [["", "Any genre"], ...(able ? OWN_GENRES : [])], (v) => { s = v ? inGenre(v) : { ...spark(cast, w, s.only), only: s.only, who: s.who, other: s.other, rel: s.rel }; draw(); })}${g ? (l.length ? pick("Who it's about", who, [["", "Anyone"], ...l.map((c) => [c.id, c.name])], (v) => { s = inGenre(s.genre, { who: v }); draw(); }) : "") : ""}${g && l.length > 1 ? pick("Who else is there", s.other || "", [["", "Anyone"], ["-", "Nobody else"], ...rest.map((c) => [c.id, c.name])], (v) => { s = inGenre(s.genre, { other: v }); draw(); }) : ""}${g && l.length > 1 && s.other !== "-" ? pick("Relationship", s.rel || "", [["", "As in my world"], ["?", "Surprise me"], ...rels], (v) => { s = inGenre(s.genre, { rel: v }); draw(); }) : ""}${g ? "" : pick("Kind of spark", s.only, [["", "Any kind"], ...SPARKS], next)}</div>
+    ${!g && cast.length ? html`<p class="hint">Choose a genre to decide who it's about and what they are to each other.</p>` : g && s.rel && s.other !== "-" ? html`<p class="hint">This only counts for the prompt. Your relationships stay as they are.</p>` : ""}
     ${g && l.length < cast.length && grownUps(g) ? html`<p class="hint">${isAdult(g) ? "This genre only uses characters whose age is filled in and 18 or more." : "This genre leaves out characters under 18."}</p>` : ""}
     <blockquote class="spark-big" aria-live="polite">${promptText(s.t)}</blockquote>
     <div class="row">${btn("Another one", () => next(s.only), { k: "main", i: "dice-five" })}${share(s.t, genreName(g))}</div>

@@ -408,3 +408,5 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 /* ---- a prompt with its details ---- */
 .spark-l{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin-top:16px;padding-top:14px;border-top:1px solid color-mix(in srgb,currentColor 30%,transparent);font:16px/1.45 "Figtree",sans-serif;text-align:start}.spark-l>div{display:contents}:is(.spark-big,.spark) .spark-l dt{color:inherit}.spark-l dt{font-size:inherit;font-weight:600;max-width:9.5em}.spark-l dd{overflow-wrap:anywhere}.spark-big .spark-l{font-size:17px}.spark .spark-l{margin:12px 0}.rows .spark-l{margin-top:6px;padding-top:0;border:0;gap:2px 14px;font-size:15px}.spark-big+.row{margin-top:0}
 @media(max-width:599px){.spark-l{gap:4px 12px}.spark-big{padding:20px}.spark-big .spark-l{font-size:16px}.spark-l dt{max-width:6.5em}}
+@media(max-width:599px){.picks{display:grid;grid-template-columns:1fr 1fr;align-items:end}}
+.whats h3{margin:6px 0 0;font-size:16px}.dots{list-style:disc!important;padding-inline-start:20px!important;margin:4px 0 0!important;display:grid!important;gap:5px}.whats summary{cursor:pointer;padding:8px 0;font-weight:600}

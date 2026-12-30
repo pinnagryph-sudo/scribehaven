@@ -6,6 +6,7 @@ import { urlOf, addFiles } from "../media.js";
 import { daily, say, genreList, genreName, ready } from "../content/prompts.js";
 import { importFiles, startJoin } from "./gather.js";
 import { sinceCard } from "./talk.js";
+import { newsAfter } from "../content/whats-new.js";
 import { backup } from "../bring.js";
 import { whose } from "../people.js";
 import { soundPick } from "./write.js";
@@ -68,6 +69,9 @@ const firstSteps = () => {
   if (n === l.length) return "";
   return html`<section class="first"><div class="row"><h2>First steps</h2><small>${n} of ${l.length} done</small><span class="gap"></span>${ib("x", "Hide the first steps", () => { S.steps = "gone"; save(); draw(); })}</div><ul>${l.map(([t, ok, f]) => html`<li class=${ok ? "ok" : ""}><button type="button" class="line" ?disabled=${ok} @click=${f}><span class="tick-o">${ok ? icon("check") : ""}</span><span>${t}</span>${ok ? html`<span class="sr">Done</span>` : ""}</button></li>`)}</ul></section>`;
 };
+/* after an update, until someone has read it */
+export const newsList = (l) => l.map(([v, t]) => html`<h3>Version ${v}</h3><ul class="dots">${t.map((x) => html`<li>${x}</li>`)}</ul>`);
+const newsCard = () => { const l = newsAfter(S.newsFrom); return l.length ? html`<section class="since whats"><div class="row"><h2>What's new</h2><span class="gap"></span>${btn("Got it", () => { S.newsFrom = ""; save(); draw(); }, { i: "check", k: "quiet" })}</div>${newsList(l.slice(0, 2))}</section>` : ""; };
 export const desk = () => {
   const l = list(sp.projects).filter((p) => !isGiven(p)), blank = !words(ui.proj), last = get(sp.pages, ui.page), t = S.days[today()] || 0, d = ready() && daily(today()), i = info(), here = people(), w = whose(), solo = S.spaces.filter((s) => !s.open), open = S.spaces.filter((s) => s.open);
   const space = (s) => html`<li><button type="button" class=${"space" + (s.code === sp.code ? " on" : "")} aria-current=${s.code === sp.code ? "true" : "false"} @click=${async () => { if (s.code !== sp.code) await openSpace(s.code); draw(); }}>${icon(s.open ? "users-three" : "lock-simple")}<span>${s.name}</span></button></li>`;
@@ -77,7 +81,7 @@ export const desk = () => {
     ${/* one card at a time, and the backup comes first */ safeCard() || (couldInstall() && !S.noInstall ? "" : toneCard())}
     <header class="hello"><div><h1>${i.name}</h1><p>Hi ${S.nick}. ${i.open ? (here.length ? `${here.map((p) => p.nick).join(", ")} ${here.length > 1 ? "are" : "is"} here with you.` : (!mail.on && link.why) || "Shared. Nobody else is here at the moment.") : loses.now ? "Private." : "Private. Saved only on this device."}${w && here.length ? ` It's ${w.pid === S.pid ? "your" : w.nick + "'s"} turn.` : ""}</p></div>
       <div class="row">${last ? btn(blank ? "Start writing" : `Go on with “${last.title || "Untitled"}”`, () => go("write"), { k: "main", i: "pencil-line" }) : ""}${btn(i.open ? "Invite someone" : "Write with someone", share, { i: "user-plus" })}</div></header>
-    ${firstSteps()}${sinceCard()}
+    ${firstSteps()}${newsCard()}${sinceCard()}
     <section><div class="row"><h2>Projects</h2><span class="gap"></span>${btn("See all", () => go("library"), { k: "quiet" })}${btn("Import files", () => importFiles(), { i: "upload-simple", k: "quiet wide" })}${btn("New project", newProject, { i: "plus", k: "quiet" })}</div>${l.length ? html`<ul class="shelf">${l.map((p) => card(p))}</ul>` : sp.projects.size ? html`<p>Everything so far is in the next section.</p>` : empty("No projects yet", "A project holds your chapters, scenes and notes.", btn("New project", newProject, { k: "main", i: "plus" }), "book")}</section>${givenList(card)}
     <div class="two"><section class="today"><h2>Today</h2><p class="big">${num(t)} <small>of ${num(S.goal)} words</small></p><div class="meter"><i style=${`width:${Math.min(100, (t / S.goal) * 100)}%`}></i></div><p>${streak() > 1 ? `You've written ${streak()} days in a row.` : t ? "A good start." : "Nothing written today yet."}</p></section>
     <section class="spark"><h2>Today's prompt</h2>${promptText(d ? say(d) : "One moment…")}<div class="row">${btn("Write it", () => useSpark(say(d), genreName(d.genre)), { k: "main", off: !d })}${btn("More prompts", () => go("prompts"), { k: "quiet" })}</div></section></div>

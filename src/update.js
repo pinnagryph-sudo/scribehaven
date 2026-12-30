@@ -11,7 +11,7 @@ export const U = { state: "", why: "", version: "", got: 0, shell: "", at: 0 };
 export const can = !!haven || web;
 export const auto = () => S.auto !== false;
 export const setAuto = (v) => { S.auto = v; save(); draw(); if (v) check(true); };
-const WHY = { login: "The website asks for a login, so updates can't get through. Make the website public.", none: "There is nothing about updates on the website yet. The current version has to be uploaded there first.", offline: "The website can't be reached. Check the connection and try again.", damaged: "The update didn't arrive in one piece. Try again.", nowhere: "This browser won't let the file save the update. Open the app from the website instead, it updates there.", disk: "The update couldn't be saved. Check that there is free space on this computer." };
+const WHY = { login: "The website asks for a login, so updates can't get through. The app works as before.", none: "The website has no update to offer right now. The app works as before.", offline: "The website can't be reached. Check the connection and try again.", damaged: "The update didn't arrive in one piece. Try again.", nowhere: "This browser won't let the file save the update. Open the app from the website instead, it updates there.", disk: "The update couldn't be saved. Check that there is free space on this computer." };
 const set = (o) => { Object.assign(U, o); draw(); };
 const found = async () => {
   if (haven) return haven.check();
@@ -66,7 +66,7 @@ for (const k of ["keydown", "pointerdown", "input", "wheel", "touchstart"]) addE
 const free = async () => Date.now() - touched > (window.HAVEN_IDLE || 120000) && !P.t && !ui.dlg && !(sp?.now.get("sprint")?.end > Date.now()) && (haven ? await haven.hidden() : document.hidden);
 export const begin = () => {
   /* after an update, a word about it */
-  if (S.build !== BUILD.version) { if (S.nick) setTimeout(() => toast(`This is version ${BUILD.version} now.`), 900); S.build = BUILD.version; save(); }
+  if (S.build !== BUILD.version) { if (S.nick) setTimeout(() => toast(`This is version ${BUILD.version} now.`), 900); S.newsFrom ||= S.nick && S.build || ""; S.build = BUILD.version; save(); }
   if (!can) return;
   const back = () => { if (!document.hidden && Date.now() - U.at > 180000) check(true); };
   addEventListener("focus", back); addEventListener("online", back); document.addEventListener("visibilitychange", back);
