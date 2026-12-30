@@ -404,3 +404,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 /* ---- read aloud ---- */
 .being-read{background:color-mix(in srgb,var(--sheet-link,var(--link)) 16%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--sheet-link,var(--link)) 16%,transparent);border-radius:3px}.reading.aloud .ink>*{cursor:pointer}.pop.voice{left:auto;right:0;width:min(300px,calc(100vw - 24px))}.voice select{width:100%}
 @media(max-width:599px){.reader>header{flex-wrap:wrap;gap:6px 8px}.reader>header strong{flex:1 1 60%}.reader>header select{flex:1 1 90px;min-width:0}}
+
+/* ---- a prompt with its details ---- */
+.spark-l{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin-top:16px;padding-top:14px;border-top:1px solid color-mix(in srgb,currentColor 30%,transparent);font:16px/1.45 "Figtree",sans-serif;text-align:start}.spark-l>div{display:contents}:is(.spark-big,.spark) .spark-l dt{color:inherit}.spark-l dt{font-size:inherit;font-weight:600;max-width:9.5em}.spark-l dd{overflow-wrap:anywhere}.spark-big .spark-l{font-size:17px}.spark .spark-l{margin:12px 0}.rows .spark-l{margin-top:6px;padding-top:0;border:0;gap:2px 14px;font-size:15px}.spark-big+.row{margin-top:0}
+@media(max-width:599px){.spark-l{gap:4px 12px}.spark-big{padding:20px}.spark-big .spark-l{font-size:16px}.spark-l dt{max-width:6.5em}}

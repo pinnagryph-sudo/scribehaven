@@ -27,9 +27,12 @@ export const roll = (old, genre = old?.genre || any()) => {
 };
 export const reroll = (p, k) => { const n = E.rerollPart(p, k, p.keep); return n && { ...n, use: p.use, keep: p.keep }; };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/* "4 of 5: explicit" and "a beginning: the last line" have a colon of their own. After a label that would be the second one */
+const line = (k, v) => `${k}: ${cap(v.replace(/^(\d of \d|[^:]{1,20}): (.)/, (_, a, b) => (/^\d/.test(a) ? `${a}, ${b}` : `${a}. ${b.toUpperCase()}`)))}${/[.!?]$/.test(v) ? "" : "."}`;
+/* the first line is the idea itself, every further line is "label: detail" */
 export const say = (p) => {
   const x = E.promptParts({ ...p, shown: Object.keys(p.use).filter((k) => p.use[k]) });
-  return [x.main, ...[...x.extras, ...x.labels.filter((e) => p.use[e.key])].map((e) => `${e.label}: ${e.value}.`), p.use.constraint && x.constraint ? `Rule: ${x.constraint}.` : ""].filter(Boolean).join(" ");
+  return [x.main, ...[...x.extras, ...x.labels.filter((e) => p.use[e.key])].map((e) => line(e.label, e.value)), p.use.constraint && x.constraint ? line("Rule", x.constraint) : ""].filter(Boolean).join("\n");
 };
 /* the same prompt for everyone on the same day */
 let last = { day: "" };
@@ -53,14 +56,17 @@ export const fits = (genre, ages, role = "") => {
 export const isAdult = (genre) => !!E?.genreById(genre)?.adult;
 export const grownUps = (genre) => { const g = E?.genreById(genre); return !!(g?.adult || g?.adultsOnly); };
 const one = (l) => l[(Math.random() * l.length) | 0], inThe = (n) => "in " + n.replace(/^The /, "the ");
+/* what can't happen between two who are a couple already */
+const NEW_LOVE = /stranger|one[- ]night|\brival|\bex\b|years ago|friend|neighbor|a beginning:|they part|anonymous|(blind|first) date|first kiss|\bspouse|marr(y|ies|ied|iage)|fake|pretend|fall(s|ing)? (for|in love)|drawn to|crush|matchmak/i;
 /* people: [{ name, ties: [{ name, how }] }], places: [name] */
 export const mine = (genre, people, places, first) => {
   const who = first ? people[0] : one(people), use = { twist: true, heat: true, ending: true, consent: true }; let p;
-  /* some events bring their own place along. With places of one's own, those are the exception */
-  for (let i = 0; i < 12; i++) { p = E.makePrompt({ genre }, { genre: true }); if (p.setting || !places.length) break; }
   const other = who && (who.ties.length ? one(who.ties) : one(people.filter((x) => x !== who && !who.no.has(x.id))));
+  /* some events bring their own place along. With places of one's own, those are the exception */
+  for (let i = 0; i < 40; i++) { p = E.makePrompt({ genre }, { genre: true }); if (other?.pair && NEW_LOVE.test([p.conflict, p.twist, p.ending].join(" | "))) continue; if (p.setting || !places.length || i > 12) break; }
+  if (other?.pair) for (const k of ["twist", "ending"]) if (NEW_LOVE.test(p[k] || "")) p[k] = "";
   if (who) p.character = who.name;
   if (p.setting && places.length && Math.random() < 0.8) p.setting = inThe(one(places));
   const [head, ...rest] = [E.promptParts({ ...p, shown: [] }).main, say({ ...p, use })];
-  return head + (other ? ` Also in it: ${other.name}${other.how ? `, ${other.how}` : ""}.` : p.other && !who ? ` Also in it: ${p.other}.` : "") + rest[0].slice(head.length);
+  return head + (other ? `\nWith: ${other.name}${other.how ? `, ${other.how}` : ""}.` : p.other && !who ? "\n" + line("With", p.other) : "") + rest[0].slice(head.length);
 };

@@ -1,4 +1,4 @@
-import { html, icon, btn, ib, live, field, area, album, face, pick, menu, sure, empty, files } from "../ui.js";
+import { promptText, html, icon, btn, ib, live, field, area, album, face, pick, menu, sure, empty, files } from "../ui.js";
 import { sp, ui, draw, go, add, put, get, list, drop, str, text, ask, toast } from "../store.js";
 import { picsOf, addFiles } from "../media.js";
 import { KINDS, SPARKS, idea, spark } from "../content/world.js";
@@ -29,7 +29,7 @@ export const world = () => {
 /* ---- prompts ---- */
 const tell = async (t) => { (await import("../people.js")).talk("Prompt: " + t); ui.sideTab = "chat"; toast("It's in the chat."); };
 const keepIt = (t, genre) => { add(sp.links, { kind: "prompt", t, genre }); toast("It's under Kept, further down."); };
-const kept = () => { const l = list(sp.links).filter((x) => x.kind === "prompt"); return l.length ? html`<h2>Kept</h2><ul class="rows">${l.map((x) => html`<li><div><p>${x.t}</p></div>${ib("pencil-line", "Write it", () => useSpark(str(x.t), str(x.genre)))}${ib("copy", "Copy", () => navigator.clipboard?.writeText(x.t))}${ib("trash", "Remove", () => sp.links.delete(x.id))}</li>`)}</ul>` : ""; };
+const kept = () => { const l = list(sp.links).filter((x) => x.kind === "prompt"); return l.length ? html`<h2>Kept</h2><ul class="rows">${l.map((x) => html`<li><div>${promptText(x.t)}</div>${ib("pencil-line", "Write it", () => useSpark(str(x.t), str(x.genre)))}${ib("copy", "Copy", () => navigator.clipboard?.writeText(x.t))}${ib("trash", "Remove", () => sp.links.delete(x.id))}</li>`)}</ul>` : ""; };
 const share = (t, genre) => html`${btn("Write it", () => useSpark(t, genre), { i: "pencil-line" })}${btn("Send to the chat", () => tell(t), { i: "chat-circle" })}${btn("Keep it", () => keepIt(t, genre), { i: "push-pin" })}`;
 let p = null, s = null, of = "";
 const setRules = () => { let r = {}; try { r = JSON.parse(sp.meta.get("omega") || "{}"); } catch {} omegaRules(r); };
@@ -38,7 +38,7 @@ const FAR = /^(parent|adopted|sibling|twin|half|step|cousin|guard|mentor)$/;
 const castFor = (genre) => {
   const looks = list(sp.looks), l = list(sp.cast).filter((c) => str(c.name).trim() && fits(genre, [str(c.age), ...looks.filter((k) => k.char === c.id).map((k) => str(k.age))], `${str(c.role)} ${str(c.species)}`)), on = new Map(l.map((c) => [c.id, c])), ties = list(sp.ties), apart = grownUps(genre);
   return l.map((c) => { const all = ties.filter((t) => t.a !== t.b && (t.a === c.id ? on.has(t.b) : t.b === c.id && on.has(t.a))), far = (t) => apart && FAR.test(t.type), id = (t) => (t.a === c.id ? t.b : t.a), no = new Set(all.filter(far).map(id));
-    return { id: c.id, name: str(c.name).trim(), no, ties: all.filter((t) => !no.has(id(t))).map((t) => { const k = TYPES[t.type] || TYPES.other, w = t.b === c.id ? k.name : k.back || k.name; return { name: str(on.get(id(t)).name).trim(), how: str(t.label).trim() || (t.type === "other" ? "" : `${w[0].toLowerCase()}${w.slice(1)} ${str(c.name).trim()}`) }; }) }; });
+    return { id: c.id, name: str(c.name).trim(), no, ties: all.filter((t) => !no.has(id(t))).map((t) => { const k = TYPES[t.type] || TYPES.other, w = t.b === c.id ? k.name : k.back || k.name; return { name: str(on.get(id(t)).name).trim(), pair: /^(married|engaged|partner)$/.test(t.type), how: str(t.label).trim() || (t.type === "other" ? "" : `${w[0].toLowerCase()}${w.slice(1)} ${str(c.name).trim()}`) }; }) }; });
 };
 /* sparks out of your own characters and places */
 const sparks = () => {
@@ -49,7 +49,7 @@ const sparks = () => {
   const next = (only) => { s = s.genre ? inGenre(s.genre, s.who) : { ...spark(cast, w, only, s.id), only }; draw(); };
   return html`<div class="row">${pick("Genre", g, [["", "Any genre"], ...(able ? OWN_GENRES : [])], (v) => { s = v ? inGenre(v, s.who) : { ...spark(cast, w, s.only), only: s.only, who: s.who }; draw(); })}${g ? (l.length ? pick("Who it's about", who, [["", "Anyone"], ...l.map((c) => [c.id, c.name])], (v) => { s = inGenre(s.genre, v); draw(); }) : "") : pick("Kind of spark", s.only, [["", "Any kind"], ...SPARKS], next)}</div>
     ${g && l.length < cast.length && grownUps(g) ? html`<p class="hint">${isAdult(g) ? "This genre only uses characters whose age is filled in and 18 or more." : "This genre leaves out characters under 18."}</p>` : ""}
-    <blockquote class="spark-big" aria-live="polite">${s.t}</blockquote>
+    <blockquote class="spark-big" aria-live="polite">${promptText(s.t)}</blockquote>
     <div class="row">${btn("Another one", () => next(s.only), { k: "main", i: "dice-five" })}${share(s.t, genreName(g))}</div>
     ${s.made.length ? html`<h2>Not in your world yet</h2><p>The spark made these up. Add any you want to keep.</p><ul class="rows">${s.made.map((e) => html`<li><div><p>${e.name}</p><small>${e.kind === "cast" ? "Character" : e.kind}</small></div>${e.in ? html`<span class="hint">Added</span>` : btn("Add", () => { const { kind, ...o } = e; add(kind === "cast" ? sp.cast : sp.world, kind === "cast" ? o : { ...o, kind, proj: "" }); e.in = true; draw(); }, { i: "plus", k: "quiet" })}</li>`)}</ul>` : ""}`;
 };
@@ -59,7 +59,7 @@ const byGenre = () => {
   p ||= roll(null, "fantasy");
   const set = (n) => { p = n; draw(); }, t = say(p), g = genreName(p.genre), o = omega(p.genre), rule = (k, v) => { const r = { ...o.now, [k]: v }; sp.meta.set("omega", JSON.stringify(r)); omegaRules(r); set(roll(p)); };
   return html`<div class="row">${pick("Genre", p.genre, GENRES, (v) => set(roll(p, v)))}</div>
-    <blockquote class="spark-big" aria-live="polite">${t}</blockquote>
+    <blockquote class="spark-big" aria-live="polite">${promptText(t)}</blockquote>
     <div class="row">${btn("Roll again", () => set(roll(p)), { k: "main", i: "dice-five" })}${btn("Surprise me", () => set(roll({ use: p.use })), { i: "sparkle" })}${share(t, g)}</div>
     <ul class="rows parts">${partsOf(p).map(([k, n, v, free]) => html`<li class=${free && !p.use[k] ? "off" : ""}><div><small>${n}</small><p>${v || (k === "setting" ? "Included in “What happens”" : "None for this prompt")}</p></div>${free ? html`<label class="tick"><input type="checkbox" .checked=${!!p.use[k]} @change=${(e) => set({ ...p, use: { ...p.use, [k]: e.target.checked } })} />Use</label>` : ""}${ib(p.keep[k] ? "lock-simple" : "lock-simple-open", p.keep[k] ? `Unlock: ${n}` : `Lock: ${n}`, () => set({ ...p, keep: { ...p.keep, [k]: !p.keep[k] } }), { on: !!p.keep[k], off: !v })}${ib("dice-five", `Roll only: ${n}`, () => { const r = reroll(p, k); r ? set(r) : toast("“What happens” already includes a place. Unlock it first."); })}</li>`)}</ul>
     ${o ? html`<h2>Omegaverse rules</h2><p>Prompts in this space follow these settings.</p><div class="grid">${o.defs.map((d) => d.number ? html`<label class="f"><span>${d.label}</span><input type="number" min=${d.min} max=${d.max} .value=${String(o.now[d.key])} @change=${(e) => rule(d.key, Math.min(d.max, Math.max(d.min, +e.target.value || d.min)))} /></label>` : pick(d.label, o.now[d.key], d.options, (v) => rule(d.key, v)))}</div>` : ""}`;
