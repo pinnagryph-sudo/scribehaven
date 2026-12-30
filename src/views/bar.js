@@ -2,7 +2,7 @@
 import { html, btn, ib, pick } from "../ui.js";
 import { S, ui, save, draw } from "../store.js";
 
-export const PLACES = { desk: ["Desk", "house"], library: ["Projects", "book-open"], write: ["Write", "pencil-line"], cast: ["Characters", "users-three"], ties: ["Relationships", "tree-structure"], world: ["World", "globe-hemisphere-west"], plot: ["Plot", "kanban"], timeline: ["Timeline", "path"], photos: ["Photos", "images"], prompts: ["Prompts", "sparkle"], glossary: ["Glossary", "book-bookmark"], music: ["Music", "music-notes"], watch: ["Watch", "youtube-logo"], settings: ["Settings", "gear-six"] };
+export const PLACES = { desk: ["Desk", "house"], library: ["Library", "books"], write: ["Write", "pencil-line"], cast: ["Characters", "users-three"], ties: ["Relationships", "tree-structure"], world: ["World", "globe-hemisphere-west"], plot: ["Plot", "kanban"], timeline: ["Timeline", "path"], photos: ["Photos", "images"], prompts: ["Prompts", "sparkle"], glossary: ["Glossary", "book-bookmark"], music: ["Music", "music-notes"], watch: ["Watch", "youtube-logo"], settings: ["Settings", "gear-six"] };
 /* the same places in groups, for the menu at the side */
 export const GROUPED = [["Writing", ["desk", "library", "write"]], ["Story", ["cast", "ties", "world", "plot", "timeline", "photos"]], ["Ideas", ["prompts", "glossary"]], ["Play", ["music", "watch"]], ["", ["settings"]]];
 const USUAL = ["desk", "write", "cast", "world"];

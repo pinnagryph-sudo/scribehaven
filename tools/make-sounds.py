@@ -253,7 +253,7 @@ def _(): return one(PAPER + "Mech Pencil Lines 1.wav", .02, .52, 250, None, .1)
 @chat("Pen tap")
 def _(): return Mix(.6).put(clip(PAPER + "Softcover Tap 1.wav", 0, .2, 150, None, .1), 0, 1).put(clip(PAPER + "Softcover Tap 1.wav", 0, .2, 150, None, .1), .15, .7).done(ROOM, .15)
 @chat("Pen click")
-def _(): return one(PAPER + "Mech Pencil Click 1.wav", 0, .62, 300, 6000, .1)
+def _(): return one(PAPER + "Mech Pencil Click 1.wav", 0, .62, 300, 3500, .1)
 @chat("Paper rustle")
 def _(): return one(LIB + "100-CC0-SFX/paper_02.ogg", .02, .5, 250, None, .1)
 @chat("Book closing")
@@ -337,7 +337,7 @@ def loud(x, win=.35):
     y = band(x.mean(1), 250, 9000) ** 2; n = min(len(y), int(win * SR)); return np.sqrt(moving(y, n).max() + 1e-12)
 def slug(n): return "".join(c if c.isalnum() else "-" for c in n.lower()).replace("--", "-").strip("-")
 def save(kind, name, f, o):
-    global rnd; rnd = np.random.default_rng(sum(map(ord, name))); x = f(); aim, top, rate = {"nudge": (.105, .8, "96k"), "chat": (.05, .4, "80k"), "place": (.055, .5, "64k")}[kind]
+    global rnd; rnd = np.random.default_rng(sum(map(ord, name))); x = f(); aim, top, rate = {"nudge": (.105, .8, "96k"), "chat": (.05, .33, "80k"), "place": (.055, .5, "64k")}[kind]
     x = x - x.mean(0); x = x * aim / loud(x, .35 if kind != "chat" else .12); x = np.where(np.abs(x) > top * .7, np.sign(x) * (top * .7 + top * .3 * np.tanh((np.abs(x) - top * .7) / (top * .3))), x)
     if kind != "place": e = np.where(np.abs(x).max(1) > .0016)[0]; x = x[: min(len(x), e[-1] + 800)]; n = min(len(x) // 3, int(.12 * SR)); x[-n:] *= np.linspace(1, 0, n)[:, None]
     p = os.path.join(OUT, f"{kind}-{slug(name)}.mp3")

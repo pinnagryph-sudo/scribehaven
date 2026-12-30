@@ -2,7 +2,7 @@ import { openLayout } from "./layout.js";
 import { openBin } from "./bin.js";
 import { undoGone } from "../trash.js";
 import { toneCard } from "./tone.js";
-import { promptText, empty, live, html, icon, btn, ib, num, plural, face, when, files, menu, field, pick, sure } from "../ui.js";
+import { promptText, empty, live, html, icon, btn, ib, num, plural, face, when, files, menu, field, pick, sure, seg } from "../ui.js";
 import { loses, S, sp, ui, info, save, draw, go, ask, add, addPage, list, get, pagesOf, pickProject, pickPage, words, drop, today, newSpace, openSpace, put, str, toast, index } from "../store.js";
 import { people, link, connect } from "../sync.js";
 import { urlOf, addFiles } from "../media.js";
@@ -14,6 +14,7 @@ import { backup } from "../bring.js";
 import { whose } from "../people.js";
 import { soundPick } from "./write.js";
 import { bookFace, openCover } from "./cover.js";
+import { bookcase, pulledBox } from "./shelf.js";
 import { newChar } from "./cast.js";
 import { coverOf } from "../covers.js";
 import { pour } from "../editor.js";
@@ -39,12 +40,12 @@ export const library = () => {
   const l = all.filter((p) => (!q || `${p.title} ${p.genre} ${p.s.name}`.toLowerCase().includes(q)) && (!ui.genre || p.genre === ui.genre) && (!ui.in || (ui.in === "solo" ? !p.s.open : ui.in === "open" ? p.s.open : p.s.code === ui.in))).sort(SORTS[sort][1]);
   if (S.flip) l.reverse();
   const open = async (p) => { if (p.s.code !== sp.code) await openSpace(p.s.code); pickProject(p.id); pickPage(ui.page); go("write"); };
-  return html`<div class="page"><header class="hello"><div><h1>Projects</h1><p>All your projects from every space.</p></div><div class="row">${sp.projects.size > 1 ? btn("Join projects", () => startJoin(), { i: "arrows-merge" }) : ""}${btn("Import files", () => importFiles(), { i: "upload-simple" })}${btn("Recently deleted", openBin, { i: "trash" })}${btn("New project", newProject, { k: "main", i: "plus" })}</div></header>
+  return html`<div class="page"><header class="hello"><div class="lib-top"><div><h1>Library</h1><p>All your projects from every space.</p></div>${seg("How to show them", S.shelf ? "shelf" : "list", [["shelf", "Bookshelf"], ["list", "List"]], (v) => { S.shelf = v === "shelf"; save(); draw(); })}</div><div class="row">${sp.projects.size > 1 ? btn("Join projects", () => startJoin(), { i: "arrows-merge" }) : ""}${btn("Import files", () => importFiles(), { i: "upload-simple" })}${btn("Recently deleted", openBin, { i: "trash" })}${btn("New project", newProject, { k: "main", i: "plus" })}</div></header>
     <div class="row search"><input type="search" aria-label="Search projects" placeholder="Search titles, genres and spaces" .value=${live(ui.find || "")} @input=${(e) => { ui.find = e.target.value; draw(); }} />${pick("Sort by", sort, Object.entries(SORTS).map(([k, [n]]) => [k, n]), (v) => { S.sort = v; S.flip = false; save(); draw(); }, { quiet: true })}${ib(S.flip ? "arrow-up" : "arrow-down", "Reverse order", () => { S.flip = !S.flip; save(); draw(); })}
       ${pick("Which spaces", ui.in || "", [["", "Every space"], ["solo", "Only mine"], ["open", "Shared"], ...S.spaces.map((s) => [s.code, s.name])], (v) => { ui.in = v; draw(); }, { quiet: true })}${genres.length ? pick("Genre", ui.genre || "", [["", "Every genre"], ...genres.map((g) => [g, g])], (v) => { ui.genre = v; draw(); }, { quiet: true }) : ""}</div>
-    <ul class="rows library">${l.map((p) => html`<li><button type="button" class="line" @click=${() => open(p)}><span class="mini" style=${coverOf(p.s.code === sp.code ? p : { id: p.id, genre: p.genre, art: p.cover ? "" : p.art }).style}></span><span><strong>${p.title || "Untitled"}</strong><small>${icon(p.s.open ? "users-three" : "lock-simple")}${[p.s.name, p.genre].filter(Boolean).join(" · ")}</small></span></button>
+    ${S.shelf ? html`${bookcase(l, newProject)}${pulledBox(all, more)}` : html`<ul class="rows library">${l.map((p) => html`<li><button type="button" class="line" @click=${() => open(p)}><span class="mini" style=${coverOf(p.s.code === sp.code ? p : { id: p.id, genre: p.genre, art: p.cover ? "" : p.art }).style}></span><span><strong>${p.title || "Untitled"}</strong><small>${icon(p.s.open ? "users-three" : "lock-simple")}${[p.s.name, p.genre].filter(Boolean).join(" · ")}</small></span></button>
       <div class="nums"><span>${plural(p.words, "word")}</span><small>${p.done ? `${p.done} of ${plural(p.n, "section")} done` : plural(p.n, "section")}</small>${p.goal ? html`<div class="meter" role="img" aria-label=${`${num(p.words)} of ${num(p.goal)} words`}><i style=${`width:${Math.min(100, (p.words / p.goal) * 100)}%`}></i></div>` : ""}</div>
-      <div class="nums"><span>${when(p.edited)}</span><small>changed</small></div>${p.s.code === sp.code ? menu("lib" + p.id, "More about " + p.title, more(p)) : html`<span class="ib"></span>`}</li>`)}</ul>${l.length ? "" : html`<p>No matching projects. Check the space filter too.</p>`}${givenList(card)}</div>`;
+      <div class="nums"><span>${when(p.edited)}</span><small>changed</small></div>${p.s.code === sp.code ? menu("lib" + p.id, "More about " + p.title, more(p)) : html`<span class="ib"></span>`}</li>`)}</ul>`}${l.length ? "" : html`<p>No matching projects. Check the space filter too.</p>`}${givenList(card)}</div>`;
 };
 const card = (p, by) => {
   const n = words(p.id), goal = +p.goal || 0;

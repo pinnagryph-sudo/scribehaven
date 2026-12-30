@@ -10,7 +10,7 @@ export const okColor = (c, or = "#7048e8") => (/^#[0-9a-f]{6}$/i.test(c) ? c : o
 const fresh = {
   pid: uid(), nick: "", color: COLORS[(Math.random() * COLORS.length) | 0], theme: "Lilac", spaces: [], cur: "",
   view: "desk", side: true, sideTab: "cast", outline: true, focus: false, zoom: 1, names: true, who: false, proof: false,
-  sound: "Sweet", override: "", chatSound: "Soft pop", chatTell: true, vol: 0.7, mvol: 0.6, mine: [], goal: 300, days: {}, handled: [], themes: [], bg: { kind: "theme", paper: "#fff8e7", photo: "", veil: 0.35 }, read: {}, exp: { fmt: "docx", look: "book" }, seenTips: false,
+  sound: "Sweet", override: "", chatSound: "Soft pop", chatTell: true, shelf: true, vol: 0.7, mvol: 0.6, mine: [], goal: 300, days: {}, handled: [], themes: [], bg: { kind: "theme", paper: "#fff8e7", photo: "", veil: 0.35 }, read: {}, exp: { fmt: "docx", look: "book" }, seenTips: false,
 };
 export let S = { ...fresh };
 /* Everything in S is kept twice. localStorage is quick to read, but a phone writes it to its memory only now and then, and throws away the rest when the app is swiped away.
@@ -175,7 +175,7 @@ export const placePages = (ids, before) => sp.doc.transact(() => {
 export const pickProject = (id) => { ui.proj = id; ui.page = pagesOf(id).find((p) => p.id === S.last?.[id])?.id || pagesOf(id)[0]?.id || ""; };
 export const pickPage = (id) => { ui.page = id; (S.opened ||= {})[ui.proj] = Date.now(); (S.last ||= {})[ui.proj] = id; save(); };
 /* a short list of all projects in all spaces, so they can be found without opening each space */
-export const index = () => { if (sp) (S.index ||= {})[sp.code] = list(sp.projects).map((p) => ({ id: p.id, title: str(p.title), genre: str(p.genre), cover: str(p.cover), art: p.art === undefined ? undefined : str(p.art), goal: +p.goal || 0, made: p.order || 0, edited: p.edited || p.order || 0, words: words(p.id), n: pagesOf(p.id).length, done: pagesOf(p.id).filter((g) => g.state === "done").length })); };
+export const index = () => { if (sp) (S.index ||= {})[sp.code] = list(sp.projects).map((p) => ({ id: p.id, title: str(p.title), genre: str(p.genre), cover: str(p.cover), titled: p.titled === true, author: str(p.author), art: p.art === undefined ? undefined : str(p.art), goal: +p.goal || 0, made: p.order || 0, edited: p.edited || p.order || 0, words: words(p.id), n: pagesOf(p.id).length, done: pagesOf(p.id).filter((g) => g.state === "done").length })); };
 export const words = (proj) => pagesOf(proj).filter((p) => p.kind !== "notes").reduce((n, p) => n + (p.words | 0), 0);
 
 /* Deleting moves things to the trash (trash.js): the records as they were, and what others said about them */
