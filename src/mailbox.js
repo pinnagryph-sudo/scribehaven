@@ -47,7 +47,7 @@ async function collect(s, k) {
       const l = half.get(x.g) || []; l[x.i] = x; half.set(x.g, l);
       if (Object.keys(l).length < x.parts) continue;
       half.delete(x.g);
-      try { const u = await unlock(k.key, join(...l.map((y) => raw(y.v)))); if (sp !== s) return; Y.applyUpdate(s.doc, u, "box"); grow(m, u); } catch (e) { console.warn("Something in the mailbox couldn't be read", e); }
+      try { const u = await unlock(k.key, join(...l.map((y) => raw(y.v)))); if (sp !== s) return; Y.applyUpdate(s.doc, u, "box"); grow(m, u); } catch (e) { console.warn("Something in the mailbox couldn't be opened", e); }
     }
     at = r.last; m.rows += r.l.length;
     /* something that is still being put in is read again next time */
@@ -110,7 +110,7 @@ export const canRing = () => !!mail.key && !app && web && "PushManager" in windo
 export const rings = () => canRing() && !!S.ring && Notification.permission === "granted";
 /* without a mailbox: whether this device may show nudges while the app is in the background */
 export const mayTell = () => (mail.key || app || !web || !("Notification" in window) ? "" : Notification.permission);
-export const askTell = async () => { const r = await Notification.requestPermission(); toast(r === "granted" ? "Done. Nudges show up here while the app is open in the background." : "Notifications are blocked here. You can allow them in the settings of your browser."); draw(); };
+export const askTell = async () => { const r = await Notification.requestPermission(); toast(r === "granted" ? "Done. You'll see nudges here while the app is open in the background." : "Notifications are blocked here. You can allow them in the settings of your browser."); draw(); };
 /* shows a notification. Phones only allow it by way of the part that runs in the background */
 export const notify = async (title, o, click) => {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
@@ -142,7 +142,7 @@ export async function stopRing() {
   try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); } catch {}
 }
 /* asks for it, and says how it went */
-export const wantRing = async () => { const w = await ringMe(true); if (!w && android && !S.toned) { S.toned = true; save(); ui.tone = true; } toast({ "": "Done. Nudges and messages now reach this device when the app is closed.", blocked: "Notifications are blocked here. You can allow them in the settings of your browser.", no: "This browser can't do that." }[w] || "This browser couldn't sign up for notifications. Try again, or use Chrome."); draw(); };
+export const wantRing = async () => { const w = await ringMe(true); if (!w && android && !S.toned) { S.toned = true; save(); ui.tone = true; } toast({ "": "Done. You'll now get nudges and messages on this device even when the app is closed.", blocked: "Notifications are blocked here. You can allow them in the settings of your browser.", no: "This browser can't do that." }[w] || "This browser couldn't sign up for notifications. Try again, or use Chrome."); draw(); };
 export const shareBell = () => { const p = sp && info()?.open && get(sp.people, S.pid); if (p && ((p.bell || "") !== (S.bell || "") || !!p.hush !== !S.chatTell)) put(sp.people, S.pid, { bell: S.bell || "", hush: !S.chatTell }); };
 const send = async (b, o) => (await (await call("push", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ to: b.e, body: await lockFor(b, JSON.stringify(o)) }) })).json()).status;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));

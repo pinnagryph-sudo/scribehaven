@@ -11,7 +11,7 @@ export async function jump(page, code = sp?.code) {
   for (let i = 0; i < 240 && me === turn; i++) {
     const g = get(sp.pages, page);
     if (g) { pickProject(g.proj); pickPage(g.id); ui.sheet = ui.read = false; go("write"); toEnd(20000); draw(); return; }
-    if (!i) toast("That section isn't on this device yet. It opens as soon as it arrives.");
+    if (!i) toast("That section hasn't reached this device yet. It will open as soon as it does.");
     await new Promise((r) => setTimeout(r, 500));
   }
 }

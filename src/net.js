@@ -97,7 +97,7 @@ export const Net = (() => {
         on.state(
           "on",
           [...L.values()].some((k) => k.old > Date.now())
-            ? "Someone here has an older version, which only knows rooms for two. They need to open the newest one."
+            ? "Someone here is using an older version that only works for two people. They need to update the app."
             : "",
         );
       }
@@ -189,7 +189,7 @@ export const Net = (() => {
           if (!live().length) {
             on.state(
               "wait",
-              "Two people are already in this room with an older version. Everyone needs the newest one to be here together. This keeps trying.",
+              "Two people here are using an older version, so you can't join yet. Everyone needs to update the app. We'll keep trying to connect.",
             );
           } else {
             people();
@@ -411,7 +411,7 @@ export const Net = (() => {
             open(SEATS[i + 1]);
           } else {
             peer = null;
-            on.state("wait", `This room is full. It holds ${MAX} people. This keeps trying.`);
+            on.state("wait", `This space is full. Only ${MAX} people can be here at once. The app will keep trying.`);
           }
           return;
         }
@@ -439,7 +439,7 @@ export const Net = (() => {
           }
           return;
         }
-        on.state("wait", "Can't reach the connection service. This keeps trying.");
+        on.state("wait", "Can't connect right now. The app will keep trying.");
       });
     };
     const tick = (soon) => {

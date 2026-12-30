@@ -10,8 +10,9 @@ import Highlight from "@tiptap/extension-highlight";
 import { Placeholder } from "@tiptap/extensions";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { yXmlFragmentToProsemirrorJSON, ySyncPluginKey, absolutePositionToRelativePosition as relOf, relativePositionToAbsolutePosition as absOf } from "@tiptap/y-tiptap";
+import { yXmlFragmentToProsemirrorJSON, ySyncPluginKey, yUndoPluginKey, absolutePositionToRelativePosition as relOf, relativePositionToAbsolutePosition as absOf } from "@tiptap/y-tiptap";
 import { remarks } from "./remarks.js";
+import { diff } from "./diff.js";
 import { newer } from "./since.js";
 import * as Y from "yjs";
 import { S, sp, ui, ask, save, list, get, put, draw, okColor, later, today, str, uid, addPage } from "./store.js";
@@ -110,13 +111,42 @@ const talkKey = new PluginKey("remarks"), bind = (st) => ySyncPluginKey.getState
 const placeOf = (n, st, doc = st.doc) => {
   const b = bind(st), f = frag(open);
   try { if (n.a && b) { const [x, y] = [n.a, n.b].map((r) => absOf(sp.doc, f, Y.createRelativePositionFromJSON(JSON.parse(r)), b.mapping)); if (x !== null && y !== null && y > x && y <= doc.content.size) return [x, y]; } } catch {}
-  return seekIn(doc, str(n.q).split("\n")[0])[0] || null;
+  const l = seekIn(doc, str(n.q).split("\n")[0]);
+  /* a suggestion changes the text, so it has to be sure about the place */
+  return n.kind === "edit" ? (l.length === 1 && !str(n.q).includes("\n") ? l[0] : null) : l[0] || null;
 };
-const talks = (st, doc) => DecorationSet.create(doc, remarks(open).flatMap((n) => { const p = placeOf(n, st, doc); return p ? [Decoration.inline(p[0], p[1], { class: "remark" + (ui.talk === n.id ? " on" : ""), "data-note": n.id })] : []; }));
+const between = (doc, a, b) => doc.textBetween(a, b, "\n", (x) => (x.type.name === "hardBreak" ? "\n" : "\ufffc"));
+/* a suggested change: the words that would go are struck out, the new ones stand behind them. The new ones are only drawn, they aren't in the text */
+const drawEdit = (n, [a, b], doc) => {
+  const on = ui.talk === n.id ? " on" : "", d = [Decoration.inline(a, b, { class: "remark sug" + on, "data-note": n.id })]; let at = a;
+  for (const [k, s] of diff(between(doc, a, b), str(n.fresh))) { if (k < 0) d.push(Decoration.inline(at, at + s.length, { class: "sug-out" })); if (k > 0) d.push(Decoration.widget(at, () => { const e = document.createElement("span"); e.className = "remark sug-in" + on; e.dataset.note = n.id; e.contentEditable = "false"; e.textContent = s; return e; }, { side: -1, key: n.id + at + s + on, ignoreSelection: true })); if (k < 1) at += s.length; }
+  return d;
+};
+const talks = (st, doc) => DecorationSet.create(doc, remarks(open).flatMap((n) => { const p = placeOf(n, st, doc); return p && n.kind === "edit" ? drawEdit(n, p, doc) : p ? [Decoration.inline(p[0], p[1], { class: "remark" + (ui.talk === n.id ? " on" : ""), "data-note": n.id })] : []; }));
 const Talk = Extension.create({ name: "remarks", addProseMirrorPlugins: () => [new Plugin({ key: talkKey, state: { init: () => DecorationSet.empty, apply: (tr, old, was, now) => { if (!tr.getMeta(talkKey) && !(tr.docChanged && tr.getMeta("y-sync$"))) return tr.docChanged ? old.map(tr.mapping, tr.doc) : old; try { return talks(was, tr.doc); } catch { return old.map(tr.mapping, tr.doc); } } }, props: { decorations: (s) => talkKey.getState(s) } })] });
 export const paintTalk = later(() => { if (ed) ed.view.dispatch(ed.state.tr.setMeta(talkKey, true).setMeta("addToHistory", false)); }, 60);
 /* the chosen words, as a place that stays right while others write */
 export const placeNow = () => { if (!ed || ed.state.selection.empty) return null; const { from, to } = ed.state.selection, b = bind(ed.state), f = frag(open), r = (p) => JSON.stringify(Y.relativePositionToJSON(relOf(p, f, b.mapping))); return { page: open, q: ed.state.doc.textBetween(from, to, "\n", " ").trim().slice(0, 600), a: r(from), b: r(to) }; };
+/* the chosen words for a suggestion: exactly as they are, without spaces at the ends, and inside one paragraph */
+export const editNow = () => {
+  if (!ed || ed.state.selection.empty) return null; let { from, to } = ed.state.selection; const doc = ed.state.doc, s = between(doc, from, to);
+  if (!doc.resolve(from).sameParent(doc.resolve(to)) || !doc.resolve(from).parent.isTextblock) return { many: true };
+  from += s.length - s.trimStart().length; to -= s.length - s.trimEnd().length; if (to <= from) return null; if (to - from > 3000) return { long: true };
+  const b = bind(ed.state), f = frag(open), r = (p) => JSON.stringify(Y.relativePositionToJSON(relOf(p, f, b.mapping)));
+  /* both ends hold on to a letter inside: places usually stick to the letter in front of them, so the start asks for the first letter itself. What somebody writes right before or behind doesn't become part of the suggestion */
+  return { page: open, q: between(doc, from, to), a: JSON.stringify({ ...JSON.parse(r(from + 1)), assoc: 0 }), b: r(to) };
+};
+/* what a suggestion would change right now. Null when its words are gone or the section isn't open */
+export const editOf = (n) => { if (!ed || n.page !== open) return null; const p = placeOf(n, ed.state); if (!p) return null; const now = between(ed.state.doc, ...p); return { p, now, d: diff(now, str(n.fresh)) }; };
+/* puts a suggestion into the text. Words that stay aren't touched, so they keep their look and their comments. Returns how to take it back */
+export const takeEdit = (n) => {
+  const e = editOf(n); if (!e) return null; const undo = () => yUndoPluginKey.getState(ed.state)?.undoManager; undo()?.stopCapturing();
+  const tr = ed.state.tr, { schema } = ed.state, l = []; let at = e.p[0];
+  for (const [k, s] of e.d) { if (k < 0) { l.push([at, at + s.length, ""]); at += s.length; } else if (k > 0) { const z = l.at(-1); if (z && z[1] === at && !z[2]) z[2] = s; else l.push([at, at, s]); } else at += s.length; }
+  for (const [a, b, s] of l.reverse()) { const marks = (b > a && tr.doc.nodeAt(a)?.marks) || tr.doc.resolve(a).marks(); const nodes = s.split(/(\n)/).filter(Boolean).map((x) => (x === "\n" ? schema.nodes.hardBreak.create() : schema.text(x, marks))); nodes.length ? tr.replaceWith(a, b, nodes) : tr.delete(a, b); }
+  if (l.length) ed.view.dispatch(tr.setMeta("paste", true)); undo()?.stopCapturing();
+  const was = ed, after = ed.state.doc; return () => { if (ed !== was || !ed.state.doc.eq(after)) return false; return !l.length || ed.commands.undo(); };
+};
 /* the comments of this section from top to bottom, each with whether its words are still there */
 export const inOrder = (l) => l.map((n) => ({ n, p: ed && n.page === open ? placeOf(n, ed.state) : null })).sort((x, y) => (x.p?.[0] ?? 1e9) - (y.p?.[0] ?? 1e9) || x.n.at - y.n.at);
 

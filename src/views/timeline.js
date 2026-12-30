@@ -26,13 +26,13 @@ const row = (t, i, l) => {
     ${c.length || p ? html`<div class="row">${c.map((x) => html`<button type="button" class="whom" @click=${() => go("cast", { char: x.id, look: "" })}>${face(x.cover, x.name, "s", hue(x.id))}${x.name || "No name"}</button>`)}${p ? btn(str(p.title) === str(t.title) ? "Open it" : p.title || "Untitled", () => toPage(p.id), { i: "pencil-line", k: "quiet small", tip: "Open this section" }) : ""}</div>` : ""}</div>
     ${menu("tm" + t.id, "More about " + nameOf(t), [["Edit", () => { ui.moment = t.id; }], i > 0 && ["Move earlier", () => move(t.id, -1)], i < l.length - 1 && ["Move later", () => move(t.id, 1)], ["Add one after this", () => newEvent(t.id)], ["Delete", () => remove(t), true]])}</li>`;
 };
-const remove = (t) => sure(`Delete “${nameOf(t)}”?`, "Nothing in your text changes. It stays in Recently deleted for 30 days.", "Delete it", () => { drop("times", t.id); ui.moment = ""; undoGone("times", t.id); });
+const remove = (t) => sure(`Delete “${nameOf(t)}”?`, "This doesn't change your text. You can restore the event from Recently deleted for 30 days.", "Delete it", () => { drop("times", t.id); ui.moment = ""; undoGone("times", t.id); });
 export const timeline = () => {
   const proj = here(), all = eventsOf(proj), who = get(sp.cast, ui.whom)?.id || "", l = all.filter((t) => !who || str(t.who).split(" ").includes(who)), some = [...new Set(all.flatMap((t) => castOf(t).map((c) => c.id)))], left = missing(proj).length;
   const add1 = btn("New event", () => newEvent(), { k: "main", i: "plus" }), chapters = left ? btn(!all.length ? "Start with your chapters" : left === 1 ? "Add the missing chapter" : `Add ${left} missing chapters`, () => fromChapters(proj), { i: "book-open" }) : "";
-  return html`<div class="page"><header class="hello"><div><h1>Timeline</h1><p>What happens in your story, from first to last, even if a later chapter tells it.</p></div>${all.length ? html`<div class="row">${chapters}${add1}</div>` : ""}</header>
+  return html`<div class="page"><header class="hello"><div><h1>Timeline</h1><p>Put what happens in your story in the order it happens, even if you tell it in a different order.</p></div>${all.length ? html`<div class="row">${chapters}${add1}</div>` : ""}</header>
     ${sp.projects.size > 1 || some.length ? html`<div class="row search">${sp.projects.size > 1 ? pick("Project", proj, [["", "Every project"], ...list(sp.projects).map((p) => [p.id, p.title || "Untitled"])], (v) => { ui.when = v; draw(); }, { quiet: true }) : ""}${some.length ? pick("Character", who, [["", "Everyone"], ...some.map((id) => [id, get(sp.cast, id).name || "No name"])], (v) => { ui.whom = v; draw(); }, { quiet: true }) : ""}</div>` : ""}
-    ${all.length ? html`<ol class="times">${repeat(l, (t) => t.id, (t) => row(t, all.indexOf(t), all))}</ol>${l.length ? "" : html`<p>They aren't in any event here.</p>`}`
+    ${all.length ? html`<ol class="times">${repeat(l, (t) => t.id, (t) => row(t, all.indexOf(t), all))}</ol>${l.length ? "" : html`<p>They aren't in any events yet.</p>`}`
       : empty("No events yet", "Add a birth, a war or the first kiss. Give it a date in your own calendar if you like.", html`<div class="row mid">${add1}${chapters}</div>`, "timeline")}</div>`;
 };
 /* one event, to fill in. It can also be closed with Escape or the back button, so an empty one is cleared away here */

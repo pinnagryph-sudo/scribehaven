@@ -51,6 +51,6 @@ export const installed = () => matchMedia("(display-mode:standalone)").matches |
 export const canInstall = () => !!offer;
 /* on the website, on a phone, and not yet on the home screen */
 export const couldInstall = () => phone() && !installed() && location.protocol === "https:" && import.meta.env.MODE !== "single";
-export const howTo = () => (apple ? "In Safari, tap Share and then “Add to Home Screen”. The installed app starts with its own empty copy, so make a backup in the settings first and open it there." : "Open your browser's menu (the three dots) and tap “Install app” or “Add to Home screen”. In Chrome your stories stay where they are.");
+export const howTo = () => (apple ? "In Safari, tap Share and then “Add to Home Screen”. The installed app starts out empty, so make a backup in Settings first, then open that backup in the installed app." : "Open your browser's menu (the three dots) and tap “Install app” or “Add to Home screen”. If you use Chrome, your stories will already be there.");
 export const install = async () => { const o = offer; offer = null; await o?.prompt(); draw(); };
 export const apple = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);

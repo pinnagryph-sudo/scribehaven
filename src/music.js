@@ -45,7 +45,7 @@ const youtube = () => (api ||= new Promise((ok, no) => {
   s.onerror = () => { api = null; no(Error("YouTube can't be reached. Check the connection and try again.")); };
   document.head.append(s);
 }));
-const WHY = { 2: "This link doesn't lead to a video.", 5: "This video can't be played here.", 100: "This video is gone or private.", 101: "The owner of this video only allows it on YouTube.", 150: "The owner of this video only allows it on YouTube.", 153: "YouTube only plays on a website, not in a file opened from a folder." };
+const WHY = { 2: "That link doesn't go to a video.", 5: "This video can't be played here.", 100: "This video is gone or private.", 101: "The owner of this video only allows it on YouTube.", 150: "The owner of this video only allows it on YouTube.", 153: "YouTube videos only play on the website, not in a downloaded copy of the app." };
 async function makeYt(t, pos, mine, host) {
   const Player = P.out ? FarPlayer : (await youtube()).Player;
   if (mine !== run) return null;

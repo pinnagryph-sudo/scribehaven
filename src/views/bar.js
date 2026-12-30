@@ -14,5 +14,5 @@ export const barPick = () => html`<div class="grid slots">${inBar().map((k, i) =
 export const barBox = () => {
   if (!ui.bar) return "";
   const shut = () => { ui.bar = ""; draw(); };
-  return html`<div class="veil over-bar" @click=${(e) => e.target === e.currentTarget && shut()}><div class="dlg" role="dialog" aria-modal="true" aria-label="Your bottom bar"><header><h2>Your bottom bar</h2>${ib("x", "Close", shut)}</header><p>Choose the four sections you use most. The rest stay under More.</p>${barPick()}<div class="row end">${btn("Done", shut, { k: "main" })}</div></div></div>`;
+  return html`<div class="veil over-bar" @click=${(e) => e.target === e.currentTarget && shut()}><div class="dlg" role="dialog" aria-modal="true" aria-label="Your bottom bar"><header><h2>Your bottom bar</h2>${ib("x", "Close", shut)}</header><p>Choose the four sections you use most. You'll find the rest under More.</p>${barPick()}<div class="row end">${btn("Done", shut, { k: "main" })}</div></div></div>`;
 };

@@ -35,8 +35,8 @@ const family = (word) => {
   const h = house(word), n = (id) => str(get(sp.cast, id)?.name) || "No name", of = (c) => { const u = [...(h.up?.get(c.id) || [])]; return u.length ? `Child of ${u.map(n).join(" and ")}` : ""; };
   const row = (c) => { const k = get(sp.looks, `${c.id}|${ui.proj}`); return html`<button type="button" class="line sm" @click=${() => { ui.peek = { kind: "cast", id: c.id, back: word }; draw(); }}>${face(k?.cover || c.cover, c.name, "", hue(c.id))}<span><strong>${str(c.name) || "No name"}</strong><small>${of(c) || str(k?.role) || str(c.role)}</small></span></button>`; };
   return html`<div class="peek house"><div class="row"><button type="button" class="b quiet" @click=${() => { ui.peek = null; draw(); }}>${icon("caret-left")}Everyone</button></div><h3>${h.called ? `Called ${h.name}` : h.name}</h3>
-    ${h.none ? html`<p>No couple with these two last names yet. Connect them in the family tree and they show up here with their children.</p>` : ""}
-    ${h.groups.filter(([, l]) => l.length).map(([t, l]) => html`${t ? html`<h4>${t}</h4>` : ""}${l.map(row)}`)}${housePeople(h).length ? "" : html`<p>Nobody has this name any more.</p>`}
+    ${h.none ? html`<p>There's no couple with these two last names yet. Once you connect them in the family tree, you'll see them here with their children.</p>` : ""}
+    ${h.groups.filter(([, l]) => l.length).map(([t, l]) => html`${t ? html`<h4>${t}</h4>` : ""}${l.map(row)}`)}${housePeople(h).length ? "" : html`<p>Nobody has this name anymore.</p>`}
     ${h.none || h.name.includes("-") ? btn("Open the family tree", () => go("ties"), { i: "tree-structure", k: "quiet" }) : html`<p class="hint">If “${h.name}” always means the same person in your story, add it to their “Also called”.</p>`}</div>`;
 };
 let inHere = { id: "", at: 0, s: new Set() };

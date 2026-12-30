@@ -41,14 +41,14 @@ const clans = (m, t) => {
 };
 /* the first change turns a family that was found into one that is kept */
 const keepFam = (f) => { if (f.kept) return f.id; const id = add(sp.families, { name: f.name, root: f.root }); if (ui.fam === f.id) ui.fam = id; if (ui.kin === f.id) ui.kin = id; return id; };
-const newFam = () => ask({ title: "What is the family called?", line: "You choose who belongs to it next.", input: "", ph: "The Ashmere family", ok: "Next", done: (n) => { const id = add(sp.families, { name: n.trim() || "New family", root: "" }); Object.assign(ui, { fam: id, kin: id, tie: null }); held = false; draw(); } });
+const newFam = () => ask({ title: "What is the family called?", line: "You can choose who belongs to it in the next step.", input: "", ph: "The Ashmere family", ok: "Next", done: (n) => { const id = add(sp.families, { name: n.trim() || "New family", root: "" }); Object.assign(ui, { fam: id, kin: id, tie: null }); held = false; draw(); } });
 const famBox = (l, m) => {
   const f = l.find((x) => x.id === ui.kin); if (!f) return "";
   const shut = () => { ui.kin = ""; held = false; draw(); }, inn = new Set(f.ids);
   return html`<div class="veil" @click=${(e) => e.target === e.currentTarget && shut()}><form class="dlg" role="dialog" aria-modal="true" aria-label="Edit family" @submit=${(e) => { e.preventDefault(); shut(); }}><header><h2>Edit family</h2>${ib("x", "Close", shut)}</header>
     <label class="f"><span>Name</span><input class="first" maxlength="80" .value=${live(f.name)} @change=${(e) => put(sp.families, keepFam(f), { name: e.target.value.trim() })} /></label>
     <fieldset class="along"><legend>Who belongs to it</legend>${m.map((c) => html`<label class="tick"><input type="checkbox" .checked=${live(inn.has(c.id))} @change=${(e) => put(sp.families, keepFam(f), { ["in:" + c.id]: e.target.checked })} />${c.name || "No name"}</label>`)}</fieldset>
-    ${f.root ? html`<p class="hint">Children and partners you add later join by themselves.</p>` : ""}
+    ${f.root ? html`<p class="hint">Any children and partners you add later are included automatically.</p>` : ""}
     <div class="row end">${f.kept ? html`<button type="button" class="b quiet bad" @click=${() => { sp.families.delete(f.id); ui.fam = f.root ? "~" + f.root : ""; shut(); }}>${f.root ? "Undo my changes" : "Delete this family"}</button><span class="gap"></span>` : ""}<button class="b main">Done</button></div></form></div>`;
 };
 const drag = (c, i) => (e) => {
@@ -185,7 +185,7 @@ const oddBox = (L, t, name) => {
   const o = L.odd[0]; if (!o) return "";
   const k = kinship(L.ids, t.map((x) => (x.id === o.id ? { ...x, a: x.b, b: x.a } : x))), turns = !k.odd.some((x) => x.id === o.id), dup = t.some((x) => x.a === o.b && x.b === o.a && UP.test(x.type)), mates = !o.loop && t.find((x) => TWO.test(x.type) && (x.a === o.b || x.b === o.b) && (x.a !== o.a && x.b !== o.a)), p = mates ? name(mates.a === o.b ? mates.b : mates.a) : "";
   const fix = () => { if (dup) sp.ties.delete(o.id); else put(sp.ties, o.id, { a: o.b, b: o.a }); ui.tie = null; };
-  return html`<div class="tray odd" role="status"><p><strong>${name(o.a)}</strong> is saved as a parent of <strong>${name(o.b)}</strong>. ${turns ? "That looks the wrong way round" + (p ? `, because ${name(o.b)} and ${p} are a couple` : "") + "." : "That doesn't fit the rest of the tree, so it isn't drawn."}</p>${turns ? btn(`Make ${name(o.a)} the child`, fix, { k: "main", i: "arrows-clockwise" }) : ""}${btn("Remove it", () => { sp.ties.delete(o.id); ui.tie = null; })}${o.loop ? "" : btn("It's right", () => put(sp.ties, o.id, { ok: true }))}</div>`;
+  return html`<div class="tray odd" role="status"><p><strong>${name(o.a)}</strong> is saved as a parent of <strong>${name(o.b)}</strong>. ${turns ? "That looks the wrong way round" + (p ? `, because ${name(o.b)} and ${p} are a couple` : "") + "." : "This doesn't fit with the rest of the tree, so it isn't shown."}</p>${turns ? btn(`Make ${name(o.a)} the child`, fix, { k: "main", i: "arrows-clockwise" }) : ""}${btn("Remove it", () => { sp.ties.delete(o.id); ui.tie = null; })}${o.loop ? "" : btn("It's right", () => put(sp.ties, o.id, { ok: true }))}</div>`;
 };
 const kin = (id, what, other = "") => {
   const near = new Set([id, other, ...list(sp.ties).filter((t) => FAMILY.has(t.type) && (t.a === id || t.b === id)).map((t) => (t.a === id ? t.b : t.a))]), who = get(sp.cast, id)?.name || "No name", rest = members().filter((c) => !near.has(c.id));

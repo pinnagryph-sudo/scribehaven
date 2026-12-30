@@ -33,7 +33,7 @@ export const talk = (t) => {
 };
 let last = 0;
 export const nudge = (to, t = "", turn = true, page = "", sound = "") => {
-  if (Date.now() - last < 4000) return toast("You just nudged them. Wait a few seconds.");
+  if (Date.now() - last < 4000) return toast("You just nudged them. Give it a few seconds before you try again.");
   last = Date.now();
   const g = get(sp.pages, page), s = SOUNDS[sound] ? sound : g ? soundOf(g.proj, g.id) : S.sound, about = g ? { page: g.id, story: str(get(sp.projects, g.proj)?.title, "Untitled").slice(0, 60), part: str(g.title, "Untitled").slice(0, 60) } : {};
   let id = ""; sp.doc.transact(() => { if (turn) sp.now.set("turn", to); id = post({ k: "nudge", to, turn, s, t: t.slice(0, 200), ...about }); });
@@ -43,7 +43,7 @@ export const nudge = (to, t = "", turn = true, page = "", sound = "") => {
   const open = mail.key ? `${who} will hear it when they open the app.` : `${who} will hear it next time you are both online.`;
   if (!bells.length) { round(); return p?.here || toast(open); }
   /* also when they are here: the app may be open on the computer while the phone is in their hand */
-  Promise.all(bells.map((d) => ringThem(d, { k: "nudge", id, s, c: S.color, who: S.nick || "Someone", t: t.slice(0, 200), turn, space: info().name, ...about, code: sp.code }))).then((l) => p?.here || toast(l.includes(true) ? `${who} gets a notification.` : l.includes("later") ? "You're offline. The nudge goes out when you're back." : open));
+  Promise.all(bells.map((d) => ringThem(d, { k: "nudge", id, s, c: S.color, who: S.nick || "Someone", t: t.slice(0, 200), turn, space: info().name, ...about, code: sp.code }))).then((l) => p?.here || toast(l.includes(true) ? `${who} will get a notification.` : l.includes("later") ? "You're offline. Your nudge will be sent when you're back online." : open));
 };
 export const messages = () => sp.chat.toArray().filter((m) => m && typeof m.id === "string").slice(-400);
 export const unread = () => { const r = S.read[sp.code] || 0; return messages().filter((m) => m.by !== S.pid && m.at > r).length; };

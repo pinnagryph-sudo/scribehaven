@@ -49,7 +49,7 @@ export const loadBox = () => {
     ${o.to === "+" ? html`<label class="f"><span>Title of the project</span><input maxlength="120" placeholder=${o.l[0].name} .value=${live(o.title)} @input=${(e) => { o.title = e.target.value; }} /></label>` : ""}
     ${many ? html`<div class="f"><span>In this order</span><ol class="order">${o.l.map((x, i) => html`<li><span>${x.name}</span>${ib("arrow-up", `Move ${x.name} up`, () => move(i, -1), { off: !i })}${ib("arrow-down", `Move ${x.name} down`, () => move(i, 1), { off: i === o.l.length - 1 })}${ib("x", `Leave ${x.name} out`, () => { o.l.splice(i, 1); draw(); }, { off: o.l.length < 2 })}</li>`)}</ol></div>` : ""}
     ${pick("Sections", o.cut, [["heads", "One for each chapter heading"], ["file", many ? "One for each file" : "Only one"]], (v) => set({ cut: v }))}
-    <label class="tick"><input type="checkbox" .checked=${o.same} @change=${(e) => set({ same: e.target.checked })} /><span>Same look for all of them <small>Uses the font, size and spacing of the project. Bold and italics stay.</small></span></label>
+    <label class="tick"><input type="checkbox" .checked=${o.same} @change=${(e) => set({ same: e.target.checked })} /><span>Give them all the same look <small>They'll use the project's font, size and spacing. Bold and italics won't change.</small></span></label>
     <div class="row end"><button type="button" class="b quiet" ?disabled=${!!o.at} @click=${shut}>Cancel</button><button class="b main" ?disabled=${!!o.at}>${o.at ? `File ${Math.min(o.at, o.l.length)} of ${o.l.length}…` : "Import"}</button></div></form></div>`;
 };
 /* ---- several projects into one ---- */
@@ -58,12 +58,12 @@ export const joinBox = () => {
   const o = ui.join; if (!o) return "";
   const all = list(sp.projects); if (!all.some((p) => p.id === o.into)) o.into = all[0]?.id;
   const shut = () => { ui.join = null; draw(); }, main = get(sp.projects, o.into), others = all.filter((p) => p.id !== o.into).sort((a, b) => nat(str(a.title), str(b.title))), on = others.filter((p) => o.on.has(p.id));
-  const go1 = (e) => { e.preventDefault(); if (!on.length) return; const t = (o.title ?? str(main.title)).trim(), n = on.length + 1; joinProjects(on.map((p) => p.id), o.into, t); ui.join = null; ui.map = ""; pickProject(o.into); go("write", { page: ui.page, proj: o.into }); toast(`${n} projects are one now: “${t || "Untitled"}”.`); };
+  const go1 = (e) => { e.preventDefault(); if (!on.length) return; const t = (o.title ?? str(main.title)).trim(), n = on.length + 1; joinProjects(on.map((p) => p.id), o.into, t); ui.join = null; ui.map = ""; pickProject(o.into); go("write", { page: ui.page, proj: o.into }); toast(`Your ${n} projects are now one, called “${t || "Untitled"}”.`); };
   return html`<div class="veil" @click=${(e) => e.target === e.currentTarget && shut()}><form class="dlg" role="dialog" aria-modal="true" aria-label="Join projects" @submit=${go1}><header><h2>Join projects</h2>${ib("x", "Close", shut)}</header>
-    <p>Their sections go into one project, one after the other. Characters, relationships, world entries, photos and notes come along.</p>
+    <p>All their sections go into one project, one after the other, along with the characters, relationships, world entries, photos and notes.</p>
     ${pick("Comes first", o.into, all.map((p) => [p.id, str(p.title) || "Untitled"]), (v) => { o.into = v; o.on.delete(v); o.title = null; draw(); })}
     ${others.length ? html`<fieldset class="along"><legend>Goes after it</legend>${others.map((p) => html`<label class="tick"><input type="checkbox" .checked=${live(o.on.has(p.id))} @change=${(e) => { e.target.checked ? o.on.add(p.id) : o.on.delete(p.id); draw(); }} /><span>${str(p.title) || "Untitled"} <small>${plural(pagesOf(p.id).length, "section")}, ${plural(words(p.id), "word")}</small></span></label>`)}</fieldset>` : html`<p>There is no other project in this space.</p>`}
-    <label class="f"><span>Title of the joined project</span><input maxlength="120" .value=${live(o.title ?? str(main?.title))} @input=${(e) => { o.title = e.target.value; }} /></label>
-    <p class="hint">They join for everyone in this space. You can move sections around afterwards.</p>
+    <label class="f"><span>Title of the new project</span><input maxlength="120" .value=${live(o.title ?? str(main?.title))} @input=${(e) => { o.title = e.target.value; }} /></label>
+    <p class="hint">This joins them for everyone in this space. You can move the sections around afterwards.</p>
     <div class="row end"><button type="button" class="b quiet" @click=${shut}>Cancel</button><button class="b main" ?disabled=${!on.length}>${on.length ? `Join ${on.length + 1} projects` : "Join"}</button></div></form></div>`;
 };
