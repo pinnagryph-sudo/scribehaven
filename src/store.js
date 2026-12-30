@@ -9,7 +9,7 @@ export const okColor = (c, or = "#7048e8") => (/^#[0-9a-f]{6}$/i.test(c) ? c : o
 
 const fresh = {
   pid: uid(), nick: "", color: COLORS[(Math.random() * COLORS.length) | 0], theme: "Lilac", spaces: [], cur: "",
-  view: "desk", side: true, sideTab: "cast", outline: true, focus: false, zoom: 1, names: true, who: false,
+  view: "desk", side: true, sideTab: "cast", outline: true, focus: false, zoom: 1, names: true, who: false, proof: false,
   sound: "Sweet", override: "", chatSound: "Soft pop", chatTell: true, vol: 0.7, mvol: 0.6, mine: [], goal: 300, days: {}, handled: [], themes: [], bg: { kind: "theme", paper: "#fff8e7", photo: "", veil: 0.35 }, read: {}, exp: { fmt: "docx", look: "book" }, seenTips: false,
 };
 export let S = { ...fresh };
@@ -63,7 +63,7 @@ export const ui = { view: S.view, page: "", proj: "", char: "", charEdit: "", lo
 let noteT = 0;
 /* act: [what the button says, what it does] */
 export const toast = (t, act) => { ui.note = t; ui.act = act || null; clearTimeout(noteT); noteT = setTimeout(() => { ui.note = ""; ui.act = null; draw(); }, act ? 10000 : 5000); draw(); };
-export const go = (view, more = {}) => { Object.assign(ui, { view, pop: "", drawer: false, more: false, find: "" }, more); S.view = view; save(); draw(); document.querySelector("#main")?.scrollTo(0, 0); };
+export const go = (view, more = {}) => { if (view !== "write" && S.sideTab === "check") S.sideTab = ui.checkWas || "cast"; Object.assign(ui, { view, pop: "", drawer: false, more: false, find: "" }, more); S.view = view; save(); draw(); document.querySelector("#main")?.scrollTo(0, 0); };
 export const ask = (dlg) => { ui.dlg = dlg; ui.pop = ""; draw(); };
 
 export let sp = null;

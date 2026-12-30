@@ -1,12 +1,12 @@
 /* The editing check: a list beside the text, and a bar over the page that goes from one place to the next. */
 import { html, icon, btn, ib, seg, plural, num } from "../ui.js";
 import { S, sp, ui, save, draw, get, put, pagesOf, pickPage, str, later } from "../store.js";
-import { ed, onText, blocksNow, blocksOf, nameNow, setMarks, marked, stepMarks, endMarks, fixMark } from "../editor.js";
-import { check, checkAll } from "../check.js";
+import { ed, onText, blocksNow, blocksOf, nameNow, setMarks, marked, stepMarks, endMarks, fixMark, tryMark } from "../editor.js";
+import { check, checkAll, tipFor } from "../check.js";
 import { phone } from "../phone.js";
 import { openHunt } from "./hunt.js";
 
-let res = null, of = "", whole = null, open = new Set(["slips"]), more = new Set();
+let res = null, of = "", whole = null, open = new Set(), more = new Set();
 export const checking = () => S.sideTab === "check" && ui.view === "write" && (phone() || S.side);
 const fine = () => new Set(str(get(sp.projects, ui.proj)?.fine).split("\n").filter(Boolean));
 const setFine = (s) => { put(sp.projects, ui.proj, { fine: [...s].slice(-600).join("\n") }); run(); };
@@ -26,6 +26,8 @@ export const openCheck = () => {
   if (phone()) ui.sheet = true; else S.side = ui.sideAsk = true;
   ui.check = true; res = null; of = ""; save(); draw(); setTimeout(run, 30);
 };
+/* the switch in Settings */
+export const useCheck = (on) => { S.proof = on; if (!on && S.sideTab === "check") shutCheck(); save(); draw(); };
 export const shutCheck = () => { ui.check = false; ui.checkAt = ""; ui.sheet = false; endMarks(); S.sideTab = ui.checkWas || "cast"; save(); draw(); };
 const show = (x) => { if (ui.checkAt === x.key) stepMarks(1); else { ui.checkAt = x.key; setMarks(x.spots, 0, true); } if (phone()) ui.sheet = false; draw(); };
 const leave = (x) => { if (ui.checkAt === x.key) { ui.checkAt = ""; endMarks(); } setFine(fine().add(x.key)); };
@@ -35,7 +37,10 @@ const beat = (l) => { if (l.length < 4) return ""; const top = Math.max(...l), a
 const bar = (top) => (n) => html`<i style=${`height:${Math.max(4, Math.round((n / top) * 100))}%`}></i>`;
 const key = (x) => { const [k, ...v] = x.split(":"), t = v.join(":"); return { twice: `“${t} ${t}”`, echo: `${t}…`, start: `Sentences starting with “${t}”`, long: `${t.slice(0, 34)}…`, far: t }[k] || { gap: "Spaces before punctuation", wide: "Two spaces in a row", tight: "Missing spaces", open: "Open quotes", "small-i": "Small “i”" }[k] || t; };
 const row = (x, go, note) => html`<li><button type="button" class="found" aria-pressed=${String(ui.checkAt === x.key)} @click=${() => go(x)}><span>${x.label}</span><em>${note || (x.words ? plural(x.n, "word") : num(x.n))}</em></button>${ib("eye-slash", `Stop showing ${x.label}`, () => leave(x))}</li>`;
-const list = (groups, go, note) => groups.map((g) => { const on = open.has(g.k), all = more.has(g.k), l = all ? g.items : g.items.slice(0, 10); return html`<section class="kind"><button type="button" class="kind-h" aria-expanded=${String(on)} @click=${() => { on ? open.delete(g.k) : open.add(g.k); draw(); }}>${icon(on ? "caret-down" : "caret-right")}<strong>${g.title}</strong><em>${g.items.length}</em></button>${on ? html`<p class="hint">${g.why}</p><ul>${l.map((x) => row(x, go, note?.(x)))}</ul>${g.items.length > l.length ? btn(`Show ${g.items.length - l.length} more`, () => { more.add(g.k); draw(); }, { k: "quiet" }) : ""}` : ""}</section>`; });
+/* what to do about it: a word on it, and what could stand there instead at the place that is marked now */
+const help = (k, x) => { const s = marked().l[marked().i], tip = tipFor(k, x.key), l = s?.tries || []; return tip || l.length ? html`<div class="instead">${tip ? html`<p>${tip}</p>` : ""}${l.length ? html`<div class="tries"><span>Try</span>${l.map((c) => html`<button type="button" class=${c.label === "Leave it out" ? "none" : ""} @click=${() => { tryMark(c); run(); }}>${c.label}</button>`)}</div>` : ""}</div>` : ""; };
+const kindOf = (key) => res?.groups.find((g) => g.items.some((x) => x.key === key))?.k;
+const list = (groups, go, note) => groups.map((g) => { const on = open.has(g.k), all = more.has(g.k), l = all ? g.items : g.items.slice(0, 10); return html`<section class="kind"><button type="button" class="kind-h" aria-expanded=${String(on)} @click=${() => { on ? open.delete(g.k) : open.add(g.k); draw(); }}>${icon(on ? "caret-down" : "caret-right")}<strong>${g.title}</strong><em>${g.items.length}</em></button>${on ? html`<p class="hint">${g.why}</p><ul>${l.map((x) => html`${row(x, go, note?.(x))}${!note && !phone() && ui.checkAt === x.key && x.key.slice(0, 5) !== "twice" ? html`<li>${help(g.k, x)}</li>` : ""}`)}</ul>${g.items.length > l.length ? btn(`Show ${g.items.length - l.length} more`, () => { more.add(g.k); draw(); }, { k: "quiet" }) : ""}` : ""}</section>`; });
 const left = () => { const f = [...fine()]; return f.length ? html`<section class="kind"><button type="button" class="kind-h" aria-expanded=${String(open.has("fine"))} @click=${() => { open.has("fine") ? open.delete("fine") : open.add("fine"); draw(); }}>${icon(open.has("fine") ? "caret-down" : "caret-right")}<strong>Hidden</strong><em>${f.length}</em></button>${open.has("fine") ? html`<p class="hint">These don't show up in this project anymore, for either of you.</p><ul>${f.map((x) => html`<li><span class="found">${key(x)}</span>${btn("Show again", () => { const s = fine(); s.delete(x); setFine(s); }, { k: "quiet" })}</li>`)}</ul>` : ""}</section>` : ""; };
 export const checkTab = () => {
   const p = get(sp.pages, ui.page), top = html`<header class="check-h">${icon("list-magnifying-glass")}<h3>Editing check</h3>${ib("x", "Close the editing check", shutCheck)}</header>`;
@@ -50,5 +55,5 @@ export const checkBar = () => {
   if (!checking() || (phone() ? ui.sheet : !ui.checkAt)) return "";
   const x = ui.checkAt && itemOf(ui.checkAt), m = marked(), s = m.l[m.i];
   return html`<div class="hunt check-bar" role="region" aria-label="Editing check"><div>${phone() ? ib("list-magnifying-glass", "Back to the list", () => { ui.sheet = true; draw(); }) : icon("list-magnifying-glass")}<strong>${x ? x.label : "Editing check"}</strong>
-    ${x && m.l.length ? html`${s?.fix !== undefined ? btn("Fix it", () => { fixMark(); run(); }, { k: "main" }) : ""}<span class="n" role="status">${m.i + 1} of ${m.l.length}</span>${ib("caret-up", "The one before", () => stepMarks(-1), { hold: true, off: m.l.length < 2 })}${ib("caret-down", "The next one", () => stepMarks(1), { hold: true, off: m.l.length < 2 })}` : ""}${ib("x", phone() ? "Close the editing check" : "Stop marking this", () => { if (phone()) shutCheck(); else { ui.checkAt = ""; endMarks(true); draw(); } })}</div></div>`;
+    ${x && m.l.length ? html`${s?.fix !== undefined ? btn("Fix it", () => { fixMark(); run(); }, { k: "main" }) : ""}<span class="n" role="status">${m.i + 1} of ${m.l.length}</span>${ib("caret-up", "The one before", () => stepMarks(-1), { hold: true, off: m.l.length < 2 })}${ib("caret-down", "The next one", () => stepMarks(1), { hold: true, off: m.l.length < 2 })}` : ""}${ib("x", phone() ? "Close the editing check" : "Stop marking this", () => { if (phone()) shutCheck(); else { ui.checkAt = ""; endMarks(true); draw(); } })}</div>${x && phone() ? help(kindOf(x.key), x) : ""}</div>`;
 };

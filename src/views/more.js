@@ -1,4 +1,5 @@
 import { openBin } from "./bin.js";
+import { useCheck } from "./check.js";
 import { undoGone } from "../trash.js";
 import { NEWS } from "../content/whats-new.js";
 import { newsList } from "./desk.js";
@@ -106,6 +107,7 @@ export const settings = () => {
     <section><h2>Writing background</h2><p>Only you see this background.</p>${backPick()}</section>
     ${phone() ? html`<section><h2>Bottom bar</h2><p>Choose the four sections you use most. You'll find the rest under More.</p>${barPick()}</section>` : ""}
     ${notices()}${sounds()}
+    <section><h2>Editing check</h2><p>It reads what you've written and points out things like repeated words, very long sentences and small typing mistakes. If you turn it on here, it's only on for this device.</p><label class="tick"><input type="checkbox" .checked=${live(!!S.proof)} @change=${(e) => useCheck(e.target.checked)} />Show the editing check</label>${S.proof ? html`<p class="hint">You'll find it on the Write page, ${phone() ? "behind the three dots at the bottom" : "in the list of sections"}.</p>` : ""}</section>
     <section><h2>Your goal</h2><label class="f"><span>Words a day</span><input type="number" min="10" max="20000" step="50" .value=${String(S.goal)} @change=${(e) => { S.goal = Math.max(10, +e.target.value || 300); save(); draw(); }} /></label></section>
     ${installed() || app ? "" : canInstall() ? html`<section><h2>Install the app</h2><p>You'll get an icon for it, and it will open in its own window and work offline.</p>${btn("Install", install, { i: "download-simple", k: "main" })}</section>` : apple ? html`<section><h2>Install the app</h2><p>In Safari, tap Share and then “Add to Home Screen”. Do this before you start writing, because the installed app doesn't share its stories with the browser.</p></section>` : couldInstall() ? html`<section><h2>Install the app</h2><p>${howTo()}</p></section>` : ""}
     ${app ? html`<section><h2>Web address</h2><p>This is the web address you use to open the app on your phone. It's filled in for you when you join with a link.</p><label class="f"><span>Address</span><input type="url" placeholder="https://" .value=${live(S.site || "")} @change=${(e) => { const v = e.target.value.trim(), u = setSite(v); if (v && !u) toast("That doesn't look like a web address. It should start with https://"); else e.target.value = u; }} /></label></section>` : ""}
