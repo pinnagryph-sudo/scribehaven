@@ -15,6 +15,7 @@ NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 FONT = "https://raw.githubusercontent.com/gleitz/midi-js-soundfonts/gh-pages/FluidR3_GM/"
 ESC = "https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/"
 LIB = "https://raw.githubusercontent.com/Robj1925/free-sfx-library/main/sounds/lavender-cc0-sounds/"
+CHIMES = "https://raw.githubusercontent.com/remvze/moodist/main/public/sounds/things/wind-chimes.mp3"
 SEL = "https://raw.githubusercontent.com/rbanffy/selectric-mode/master/"
 PAPER = LIB + "bb - Books Paper Writing (Jan 2021)/"
 
@@ -90,10 +91,7 @@ def _(): return Mix(2.8).run(box, [79, 83, 86, 91], 0.17, vel=[.8, .8, .9, 1]).d
 @sound("Gothic")
 def _(): m = Mix(4.8).n("tubular_bells", 45, 0, 1).n("tubular_bells", 57, 0, .35).n("tubular_bells", 45, 1.7, .6); m.n("church_organ", [45, 57, 60, 64], .25, .13, len=2.5, soft=.6, rel=1.2, high=2600); return m.done(CHURCH, .75)
 @sound("Chimes")
-def _():
-    m = Mix(4.2)
-    for n, t, g in ((86, 0, .7), (91, .13, .6), (88, .34, .8), (95, .43, .45), (83, .72, .7), (93, .86, .5), (88, 1.22, .35), (98, 1.3, .3)): m.n("glockenspiel", n, t, g * .6, pan=rnd.uniform(-.6, .6), high=9000).n("tubular_bells", n - 12, t, g * .22, pan=rnd.uniform(-.6, .6))
-    return m.done(HALL, .5)
+def _(): return Mix(5).put(resample_poly(clip(CHIMES, 18.78, 21.2, 1500, None, .3), 3, 2), 0).done(ROOM, .25)  # one breath of wind. Played slower, the small chimes sound like longer ones
 @sound("Tropical")
 def _(): return Mix(2.8).run("steel_drums", [67, 72, 76, 74, 79], .17, g=.8).run("marimba", [48, 55, 52, 55, 60], .17, g=.7).done(ROOM, .4)
 @sound("Harp")
