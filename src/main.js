@@ -1,3 +1,4 @@
+import { PLACES, inBar, notInBar, barBox } from "./views/bar.js";
 import "./style.css";
 import { html, render, icon, btn, ib, live, face, num, nothing, repeat, realityName, files } from "./ui.js";
 import { S, sp, ui, info, save, draw, onDraw, onSpace, onOther, go, openSpace, newSpace, joinSpace, list, get, text, toast, pickProject, pickPage, COLORS, ask, str, words, index } from "./store.js";
@@ -34,8 +35,7 @@ import { U, update, later, offered, installer, begin as beginUpdates, alive } fr
 import { goTo, place } from "./where.js";
 import { watch as watchPage } from "./views/watch.js";
 
-const VIEWS = { desk: [desk, "Desk", "house"], library: [library, "Projects", "book-open"], write: [write, "Write", "pencil-line"], cast: [cast, "Characters", "users-three"], ties: [map, "Relationships", "tree-structure"], world: [world, "World", "globe-hemisphere-west"], prompts: [prompts, "Prompts", "sparkle"], glossary: [glossary, "Glossary", "book-bookmark"], photos: [photos, "Photos", "images"], music: [music, "Music", "music-notes"], watch: [watchPage, "Watch", "youtube-logo"], settings: [settings, "Settings", "gear-six"] };
-const MORE = ["library", "ties", "prompts", "glossary", "photos", "music", "watch", "settings"];
+const VIEWS = Object.fromEntries(Object.entries({ desk, library, write, cast, ties: map, world, prompts, glossary, photos, music, watch: watchPage, settings }).map(([k, f]) => [k, [f, ...PLACES[k]]]));
 const nav = (k) => html`<li><button type="button" aria-current=${ui.view === k ? "page" : nothing} @click=${() => { go(k, k === "cast" ? { char: "", look: "" } : k === "world" ? { world: "" } : k === "prompts" ? { sparks: false } : {}); ui.sheet = false; }}>${icon(VIEWS[k][2])}<span>${VIEWS[k][1]}</span></button></li>`;
 const openSide = (t) => { if (t) S.sideTab = t; if (phone()) ui.sheet = true; else { S.side = true; ui.sideAsk = true; } save(); draw(); };
 /* the side stays away while there is nothing to show in it, unless someone asks for it */
@@ -119,8 +119,8 @@ function paint() {
   const [view] = VIEWS[ui.view] || VIEWS.desk, wr = ui.view === "write", foc = (wr && S.focus) || (ui.view === "watch" && ui.cinema), showSide = phone() ? ui.sheet : sideOn() && !foc && ui.view !== "settings" && ui.view !== "ties";
   document.body.className = [document.body.classList.contains("video") && "video", foc && "focus", showSide && "with-side", P.t && "with-dock"].filter(Boolean).join(" ");
   render(html`<div class="app">${top()}<nav class="rail" aria-label="Main"><ul>${Object.keys(VIEWS).map(nav)}</ul></nav><main id="main" class=${ui.view}>${view()}</main>${showSide ? side() : ""}${dock()}
-    <nav class="tabs-bottom" aria-label="Main"><ul>${["desk", "write", "cast", "world"].map(nav)}<li><button type="button" aria-expanded=${String(!!ui.more)} aria-current=${MORE.includes(ui.view) ? "true" : nothing} @click=${() => { ui.more = !ui.more; draw(); }}>${icon("dots-three")}<span>More</span></button></li></ul>${ui.more ? html`<ul class="more-list">${MORE.map(nav)}</ul>` : ""}</nav></div>
-    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}</div>`, root);
+    <nav class=${"tabs-bottom" + (inBar().includes("ties") ? " long" : "")} aria-label="Main"><ul>${inBar().map(nav)}<li><button type="button" aria-expanded=${String(!!ui.more)} aria-current=${inBar().includes(ui.view) ? nothing : "true"} @click=${() => { ui.more = !ui.more; draw(); }}>${icon("dots-three")}<span>More</span></button></li></ul>${ui.more ? html`<ul class="more-list">${notInBar().map(nav)}<li class="own-bar"><button type="button" @click=${() => { ui.more = false; ui.bar = true; draw(); }}>${icon("sliders-horizontal")}<span>Change this bar</span></button></li></ul>` : ""}</nav></div>
+    ${reader()}${exporting()}${versionBox()}${photoPicker()}${projectBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${barBox()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}</div>`, root);
   settle(); place(); perch();
   /* a dialog that just opened gets the focus, and gives it back */
   const d = [...root.querySelectorAll("[role=dialog]")].at(-1), k = d ? d.getAttribute("aria-label") : "";

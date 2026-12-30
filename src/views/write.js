@@ -68,7 +68,7 @@ const bar = () => {
   const rest = html`${ib("star-four", "Scene break", () => cmd((c) => c.setHorizontalRule()), { hold: true })}${ib("link", "Link", setLink, { on: at("link"), hold: true })}${ib("eraser", "Clear the style", () => cmd((c) => c.unsetAllMarks().updateAttributes("paragraph", NOSPACE).updateAttributes("heading", NOSPACE)), { hold: true })}`;
   const back = html`${ib("arrow-counter-clockwise", "Undo", () => cmd((c) => c.undo()), { hold: true })}${ib("arrow-clockwise", "Redo", () => cmd((c) => c.redo()), { hold: true })}`;
   /* on a phone the lists open upwards from the bar, because the phone's own lists would close the keyboard */
-  if (small) return html`<div class="tools low" role="toolbar" aria-label="Text style" @mousedown=${keepIn}>${biu}${hues}<i></i>
+  if (small) return html`<div class="tools low" role="toolbar" aria-label="Text style" @mousedown=${keepIn}>${ui.styling ? ib("x", "Close the text styles", () => { ui.styling = false; ui.pop = ""; draw(); }, { k: "shut-low" }) : ""}${biu}${hues}<i></i>
     ${drop("kind", "text-h", "Kind of line", () => list1(KINDS, kind, setKind), { on: kind !== "p" })}
     <span class="pop-at"><button type="button" class="ib size-b" aria-label="Size" title="Size" aria-expanded=${String(ui.pop === "size")} @click=${pop("size")}>${size || icon("text-aa")}</button>${ui.pop === "size" ? html`<div class="pop sizes"><button type="button" aria-pressed=${String(!size)} @click=${then(() => setSize(""))}>Like the story</button>${SIZES.map((s) => html`<button type="button" aria-pressed=${String(s === size)} @click=${then(() => setSize(s))}>${s}</button>`)}</div>` : ""}</span>
     ${drop("align", "text-align-" + side, "Alignment", () => html`<div class="pop"><div class="row">${ALIGN.map(([v, n]) => ib("text-align-" + v, n, then(() => cmd((c) => c.setTextAlign(v))), { on: v === side }))}</div></div>`)}${gaps}${lists}<i></i>${back}<i></i>${fonts}<i></i>${chap}${photo}${strike}${rest}</div>`;
@@ -203,6 +203,16 @@ export const versionBox = () => {
 const sheet = () => ref((el) => { if (el) queueMicrotask(() => el.isConnected && mount(el, ui.page)); else close(); });
 const hosts = new Map();
 const hostFor = (id) => { if (!hosts.has(id)) { hosts.clear(); hosts.set(id, sheet()); } return hosts.get(id); };
+/* the bar on a phone: what is needed all the time, and everything else by name behind one button */
+const low = (p, l) => {
+  const go = (i, n, f, on) => html`<button type="button" aria-label=${n} aria-pressed=${on === undefined ? nothing : String(!!on)} @click=${f}>${icon(i)}<span>${n}</span>${on ? icon("check") : ""}</button>`, open = (k) => () => { ui.pop = k; draw(); }, flip = (k) => () => { S[k] = !S[k]; save(); repaint(); draw(); };
+  const zoom = (d) => () => { S.zoom = Math.min(2, Math.max(0.7, +(S.zoom + d).toFixed(1))); save(); draw(); };
+  return html`<span class="count">${plural(p.words, "word")}</span><span class="gap"></span>${ib("text-aa", "Text style", () => { ui.styling = true; ui.pop = ""; draw(); })}
+    <span class="pop-at up">${ib("dots-three", "More for this section", pop("low"), { open: ui.pop === "low" })}${ui.pop === "low" ? html`<div class="pop menu lows">${pick("State", p.state, Object.entries(STATES), (v) => put(sp.pages, p.id, { state: v }))}
+      ${go("paint-brush", "Look of the page", open("look"))}${go("book-open", "Read it through", () => { ui.pop = ""; ui.read = true; draw(); })}${go("hourglass", "Timed writing sprint", open("sprint"))}${go("clock-counter-clockwise", "Older versions", () => { ui.pop = ""; version(p.id, "auto"); ui.old = p.id; draw(); })}
+      ${go("eye", "Who wrote what", flip("who"), !!S.who)}${go("user", "Mark names in the text", flip("names"), !!S.names)}
+      <div class="sizer"><span>Text size on this phone</span>${ib("minus", "Smaller on this screen", zoom(-0.1))}<b>${Math.round(S.zoom * 100)}%</b>${ib("plus", "Larger on this screen", zoom(0.1))}</div><p class="hint">${num(words(ui.proj))} words in the whole project. Everything is saved as you type.</p></div>` : ""}${ui.pop === "look" ? lookBox(l) : ui.pop === "sprint" ? html`<div class="pop menu">${[5, 10, 15, 25].map((m) => html`<button type="button" @click=${() => { ui.pop = ""; startSprint(m); }}>${m} minutes</button>`)}</div>` : ""}</span>`;
+};
 export const write = () => {
   if (!list(sp.projects).length) return html`<div class="page"><div class="empty"><h3>Start with a project</h3><p>A project holds your chapters, scenes and notes. It can be a novel, a roleplay or a page of poems.</p>${btn("New project", newProject, { k: "main", i: "plus" })}</div></div>`;
   if (!get(sp.projects, ui.proj)) pickProject(list(sp.projects)[0].id);
@@ -212,14 +222,14 @@ export const write = () => {
   const dress = `${paperCss()};${letters(l)}`;
   return html`<div class=${classMap({ write: true, open: S.outline && !S.focus, drawer: ui.drawer })}>
     ${S.focus && !ui.drawer ? "" : outline()}${ui.drawer && phone() ? html`<button type="button" class="shade" aria-label="Close the sections" @click=${() => { ui.drawer = false; draw(); }}></button>` : ""}
-    <div class="stage" style=${backCss()}>
+    <div class=${"stage" + (ui.styling && phone() ? " styling" : "")} style=${backCss()}>
       ${p ? html`${bar()}${huntBar()}<div class="scroll" id="paper"><article class=${"sheet" + (l.cap ? " cap" : "")} style=${dress}>${ribbon()}
         <input class="title" aria-label="Title of this section" placeholder="Title" .value=${live(str(p.title))} @input=${(e) => put(sp.pages, p.id, { title: e.target.value.slice(0, 160) })} />
         ${keyed(p.id + sp.code, html`<div class="host" ${hostFor(p.id + sp.code)}></div>`)}${ending(p)}</article></div><div id="spots"><div class="ups"></div><div class="downs"></div><div class="ends">${ib("arrow-line-up", "Go to the start", toStart, { k: "to-up", hold: true })}${ib("arrow-line-down", "Go to the end", () => toEnd(), { k: "to-down", hold: true })}</div></div>
       <footer class="foot">
         ${ib("list", "Sections", () => { if (phone()) ui.drawer = !ui.drawer; else { S.outline = !S.outline; S.focus = false; save(); } draw(); }, { on: phone() ? !!ui.drawer : S.outline })}
         ${ib("magnifying-glass", "Search in this section", () => (ui.hunt ? shutHunt() : openHunt()), { on: !!ui.hunt })}${mates().length ? html`<span class="pop-at up bell-at">${ib("bell-ringing", "Nudge about this section", pop("turn2"), { open: ui.pop === "turn2" })}${ui.pop === "turn2" ? turnForm() : ""}</span>` : ""}
-        ${pick("State", p.state, Object.entries(STATES), (v) => put(sp.pages, p.id, { state: v }), { quiet: true })}
+        ${phone() ? low(p, l) : html`${pick("State", p.state, Object.entries(STATES), (v) => put(sp.pages, p.id, { state: v }), { quiet: true })}
         <span class="count">${plural(p.words, "word")}<small> of ${num(words(ui.proj))} in the project</small></span><span class="saved">${icon("check")}Saved</span>
         <span class="gap"></span>
         <span class="pop-at up">${ib("hourglass", "Timed writing sprint", pop("sprint"), { open: ui.pop === "sprint" })}${ui.pop === "sprint" ? html`<div class="pop menu">${[5, 10, 15, 25].map((m) => html`<button type="button" @click=${() => { ui.pop = ""; startSprint(m); }}>${m} minutes</button>`)}</div>` : ""}</span>
@@ -227,7 +237,7 @@ export const write = () => {
         ${ib("user", "Mark names in the text", () => { S.names = !S.names; save(); repaint(); draw(); }, { on: S.names })}
         ${ib("clock-counter-clockwise", "Older versions", () => { version(p.id, "auto"); ui.old = p.id; draw(); })}
         ${ib("minus", "Smaller on this screen", () => { S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(1)); save(); draw(); })}${ib("plus", "Larger on this screen", () => { S.zoom = Math.min(2, +(S.zoom + 0.1).toFixed(1)); save(); draw(); })}
-        <span class="pop-at up">${ib("paint-brush", "Look of the page", pop("look"), { open: ui.pop === "look" })}${ui.pop === "look" ? lookBox(l) : ""}</span>
+        <span class="pop-at up">${ib("paint-brush", "Look of the page", pop("look"), { open: ui.pop === "look" })}${ui.pop === "look" ? lookBox(l) : ""}</span>`}
       </footer>${sprint()}` : html`<div class="page"><div class="empty"><h3>This project is empty</h3><p>Add a chapter or import a file.</p><div class="row mid">${btn("First chapter", () => { pickPage(addPage(ui.proj, "Chapter one")); draw(); }, { k: "main", i: "plus" })}${btn("Import files", () => importFiles(ui.proj), { i: "upload-simple" })}</div></div></div>`}
     </div></div>`;
 };

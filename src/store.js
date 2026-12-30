@@ -57,7 +57,7 @@ let painter = () => {}, due = 0;
 export const onDraw = (f) => (painter = f);
 export const draw = () => { if (!due) due = requestAnimationFrame(() => { due = 0; painter(); }); };
 
-export const ui = { view: S.view, page: "", proj: "", char: "", look: "", world: "", dlg: null, pop: "", drawer: false, more: false, note: "", peek: null, find: "", tie: null, shot: "", exp: null, load: null, join: null, give: null, tree: "", fam: "", kin: "" };
+export const ui = { view: S.view, page: "", proj: "", char: "", charEdit: "", look: "", world: "", dlg: null, pop: "", drawer: false, more: false, note: "", peek: null, find: "", tie: null, shot: "", exp: null, load: null, join: null, give: null, tree: "", fam: "", kin: "" };
 let noteT = 0;
 export const toast = (t) => { ui.note = t; clearTimeout(noteT); noteT = setTimeout(() => { ui.note = ""; draw(); }, 5000); draw(); };
 export const go = (view, more = {}) => { Object.assign(ui, { view, pop: "", drawer: false, more: false, find: "" }, more); S.view = view; save(); draw(); document.querySelector("#main")?.scrollTo(0, 0); };

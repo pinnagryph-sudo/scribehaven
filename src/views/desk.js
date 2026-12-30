@@ -5,6 +5,7 @@ import { people, link, connect } from "../sync.js";
 import { urlOf, addFiles } from "../media.js";
 import { daily, say, genreList, genreName, ready } from "../content/prompts.js";
 import { importFiles, startJoin } from "./gather.js";
+import { backup } from "../bring.js";
 import { whose } from "../people.js";
 import { soundPick } from "./write.js";
 import { bookFace, openCover } from "./cover.js";
@@ -50,13 +51,20 @@ export const projectBox = () => {
   const shut = () => { ui.edit = ""; draw(); };
   return html`<div class="veil" @click=${(e) => e.target === e.currentTarget && shut()}><div class="dlg" role="dialog" aria-modal="true" aria-label="Project"><header><h2>Project</h2>${ib("x", "Close", shut)}</header><div class="with-cover">${bookFace(p, () => openCover(p.id), "Change the cover")}<div>${field(sp.projects, p.id, "title", "Title")}${btn(p.cover || p.art ? "Change the cover" : "Choose a cover", () => openCover(p.id), { i: "image", k: "quiet" })}</div></div>${field(sp.projects, p.id, "author", "By", { ph: "The names on the cover" })}${field(sp.projects, p.id, "about", "What it's about")}${pick("Genre", p.genre || "", [["", "None"], ...genreList(p.genre).map((g) => [g, g])], (v) => put(sp.projects, p.id, { genre: v }))}${info().open ? soundPick("Nudge sound of this story", p.sound || "", "Whoever nudges uses their own", (v) => put(sp.projects, p.id, { sound: v })) : ""}<label class="f"><span>Word goal</span><input type="number" min="0" step="1000" .value=${String(p.goal || "")} @change=${(e) => put(sp.projects, p.id, { goal: +e.target.value || 0 })} /></label><div class="row end">${btn("Done", shut, { k: "main" })}</div></div></div>`;
 };
+/* a copy outside the app, now and then. Only for a space that has something to lose, and only when something changed since the last one */
+const DAY = 864e5, MUCH = 500;
+const safeCard = () => {
+  const often = S.remind ?? 14, was = S.backed?.[sp.code] || 0, last = Math.max(was, S.laterCopy?.[sp.code] || 0), l = list(sp.projects); if (!often || Date.now() - last < often * DAY) return "";
+  if (l.reduce((n, p) => n + words(p.id), 0) < MUCH || (was && !l.some((p) => (p.edited || p.order || 0) > was))) return "";
+  return html`<div class="put-home">${icon("floppy-disk")}<div><strong>Save a copy of “${info().name}”</strong><p>${was ? `Your last backup is from ${when(was)}.` : "You haven't made a backup yet."} Your stories live on your devices, so keep a copy somewhere else too.</p></div>${btn("Download a backup", async () => { await backup(); toast("It's in your downloads."); draw(); }, { k: "main", i: "download-simple" })}${ib("x", "Remind me later", () => { S.laterCopy = { ...S.laterCopy, [sp.code]: Date.now() }; save(); draw(); })}</div>`;
+};
 export const desk = () => {
   const l = list(sp.projects).filter((p) => !isGiven(p)), blank = !words(ui.proj), last = get(sp.pages, ui.page), t = S.days[today()] || 0, d = ready() && daily(today()), i = info(), here = people(), w = whose(), solo = S.spaces.filter((s) => !s.open), open = S.spaces.filter((s) => s.open);
   const space = (s) => html`<li><button type="button" class=${"space" + (s.code === sp.code ? " on" : "")} aria-current=${s.code === sp.code ? "true" : "false"} @click=${async () => { if (s.code !== sp.code) await openSpace(s.code); draw(); }}>${icon(s.open ? "users-three" : "lock-simple")}<span>${s.name}</span></button></li>`;
   return html`<div class="page desk">
     ${loses.now ? html`<p class="loses" role="alert"><strong>Nothing you write here is saved.</strong> This window can't store anything. Open the file in Chrome, or use the website.</p>` : ""}
-    ${couldInstall() && !S.noInstall ? html`<div class="put-home">${icon("download-simple")}<div><strong>Install Scribehaven on this phone</strong><p>It gets its own icon, opens full screen and works without a connection.</p></div>${btn(canInstall() ? "Install" : "Show me how", () => (canInstall() ? install() : ask({ title: "Install Scribehaven", line: howTo(), ok: "OK", done: () => {} })), { k: "main" })}${ib("x", "Don't show this again", () => { S.noInstall = true; save(); draw(); })}</div>` : ""}
-    ${toneCard()}
+    ${!safeCard() && couldInstall() && !S.noInstall ? html`<div class="put-home">${icon("download-simple")}<div><strong>Install Scribehaven on this phone</strong><p>It gets its own icon, opens full screen and works without a connection.</p></div>${btn(canInstall() ? "Install" : "Show me how", () => (canInstall() ? install() : ask({ title: "Install Scribehaven", line: howTo(), ok: "OK", done: () => {} })), { k: "main" })}${ib("x", "Don't show this again", () => { S.noInstall = true; save(); draw(); })}</div>` : ""}
+    ${/* one card at a time, and the backup comes first */ safeCard() || (couldInstall() && !S.noInstall ? "" : toneCard())}
     <header class="hello"><div><h1>${i.name}</h1><p>Hi ${S.nick}. ${i.open ? (here.length ? `${here.map((p) => p.nick).join(", ")} ${here.length > 1 ? "are" : "is"} here with you.` : (!mail.on && link.why) || "Shared. Nobody else is here at the moment.") : loses.now ? "Private." : "Private. Saved only on this device."}${w && here.length ? ` It's ${w.pid === S.pid ? "your" : w.nick + "'s"} turn.` : ""}</p></div>
       <div class="row">${last ? btn(blank ? "Start writing" : `Go on with “${last.title || "Untitled"}”`, () => go("write"), { k: "main", i: "pencil-line" }) : ""}${btn(i.open ? "Invite someone" : "Write with someone", share, { i: "user-plus" })}</div></header>
     <section><div class="row"><h2>Projects</h2><span class="gap"></span>${btn("See all", () => go("library"), { k: "quiet" })}${btn("Import files", () => importFiles(), { i: "upload-simple", k: "quiet wide" })}${btn("New project", newProject, { i: "plus", k: "quiet" })}</div>${l.length ? html`<ul class="shelf">${l.map((p) => card(p))}</ul>` : sp.projects.size ? html`<p>Everything so far is in the next section.</p>` : html`<p>No projects yet.</p>`}</section>${givenList(card)}

@@ -356,3 +356,15 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 .role{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px 0 10px;border-radius:19px;border:1px solid var(--line);background:var(--paper);font-size:15px}.role:hover{border-color:var(--c);background:var(--tint)}.role .i{font-size:18px;color:color-mix(in srgb,var(--c) 72%,var(--ink))}
 .steps a.b{width:max-content;text-decoration:none}.steps .stuck{font-weight:650}
 .tag.tiny{padding:5px;border-radius:50%;font-size:15px}
+/* phones: one bar for writing. The text styles take its place when they are asked for, and stand above the keyboard as before */
+@media(max-width:899px),(max-height:479px){html:not(.keys) .stage:not(.styling) .tools{display:none!important}html:not(.keys) .stage.styling .tools{display:flex!important}.stage.styling .foot{display:none}.keys .shut-low{display:none}
+  .foot .pop.lows{display:grid;gap:2px;padding:12px}.lows>button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 10px;font-size:16px;text-align:left}.lows>button>.i:first-child{font-size:20px;color:var(--soft)}.lows>button>.i:last-child:not(:first-child){margin-left:auto;color:var(--link)}.lows .f{margin-bottom:6px}.sizer{display:flex;align-items:center;gap:6px;padding:4px 0 4px 10px;font-size:16px}.sizer span:first-child{flex:1}.lows .hint{padding:4px 10px 0}
+  .foot .pop{bottom:calc(120px + env(safe-area-inset-bottom))}.foot .count{padding-left:8px}}
+@media(max-height:479px) and (min-width:560px){.foot .pop{bottom:50px}}
+.own-bar{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}.slots{grid-template-columns:1fr 1fr}
+@media(max-width:899px){.veil.over-bar{place-items:start center}}
+/* a character to look at */
+.profile .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px 28px;margin:0}.profile .facts div{display:grid;gap:3px;align-content:start}.profile .facts dt{font-size:14px;font-weight:650;color:var(--soft)}.profile .facts dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.profile .facts .long{grid-column:1/-1;max-width:66ch}.profile .who h1{overflow-wrap:anywhere}.profile .kinfolk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:4px 16px;list-style:none;margin:0;padding:0}
+@media(max-width:899px),(max-height:479px){.foot>.gap{display:block;flex:1}.profile .who{gap:16px}.profile .who>div{flex:1 1 150px}.profile .who h1{font-size:clamp(24px,7vw,32px)}
+  .person>.row:first-child>.b:not(.main,.quiet){width:44px;padding:0;gap:0;font-size:0;justify-content:center}.person>.row:first-child>.b:not(.main,.quiet) .i{font-size:20px}}
+@media(max-width:899px) and (min-height:480px){.tabs-bottom.long li{flex:1 1 auto}.tabs-bottom.long>ul:first-child button{padding-inline:5px}}
