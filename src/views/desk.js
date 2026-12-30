@@ -1,3 +1,4 @@
+import { openLayout } from "./layout.js";
 import { openBin } from "./bin.js";
 import { undoGone } from "../trash.js";
 import { toneCard } from "./tone.js";
@@ -29,7 +30,7 @@ export const share = async () => { const i = info(); if (!i.open) { ask({ title:
 /* the invitation out of a link or a bare code. In the Windows app the link also says where the mailbox is */
 export const codeOf = (x) => { x = x.trim(); const c = /([a-z0-9]{14})\s*$/.exec(x)?.[1] || ""; if (c && x.includes("#join=") && (app || !/^http/.test(location.protocol))) setSite(x); return c; };
 
-const more = (p) => [["Details", () => { ui.edit = p.id; }], ["Cover", () => openCover(p.id)], ["Download", () => { pickProject(p.id); ui.exp = {}; }], isPrivate() && ["Share a copy", () => offer("story", p.id)], sp.projects.size > 1 && ["Join with other projects", () => startJoin(p.id)], ["Copy to another space", () => offer("story", p.id, true)], ["Delete", () => sure(`Delete “${p.title}”?`, "The project and its sections move to Recently deleted, where any of you can restore them for 30 days. Characters and world entries aren't deleted.", "Delete it", () => { drop("projects", p.id); if (ui.proj === p.id) { ui.proj = ui.page = ""; } undoGone("projects", p.id); }), true]];
+const more = (p) => [["Details", () => { ui.edit = p.id; }], ["Cover", () => openCover(p.id)], ["Book layout", () => openLayout(p.id)], ["Download", () => { pickProject(p.id); ui.exp = {}; }], isPrivate() && ["Share a copy", () => offer("story", p.id)], sp.projects.size > 1 && ["Join with other projects", () => startJoin(p.id)], ["Copy to another space", () => offer("story", p.id, true)], ["Delete", () => sure(`Delete “${p.title}”?`, "The project and its sections move to Recently deleted, where any of you can restore them for 30 days. Characters and world entries aren't deleted.", "Delete it", () => { drop("projects", p.id); if (ui.proj === p.id) { ui.proj = ui.page = ""; } undoGone("projects", p.id); }), true]];
 /* ---- every project, from every space ---- */
 const SORTS = { opened: ["Opened last", (a, b) => (S.opened?.[b.id] || 0) - (S.opened?.[a.id] || 0) || b.edited - a.edited], edited: ["Changed last", (a, b) => b.edited - a.edited], name: ["Name", (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" })], made: ["Newest", (a, b) => b.made - a.made], long: ["Longest", (a, b) => b.words - a.words], goal: ["Closest to its goal", (a, b) => (b.goal ? b.words / b.goal : -1) - (a.goal ? a.words / a.goal : -1)] };
 export const library = () => {

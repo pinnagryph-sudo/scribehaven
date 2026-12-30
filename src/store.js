@@ -59,7 +59,7 @@ let painter = () => {}, due = 0;
 export const onDraw = (f) => (painter = f);
 export const draw = () => { if (!due) due = requestAnimationFrame(() => { due = 0; painter(); }); };
 
-export const ui = { view: S.view, page: "", proj: "", char: "", charEdit: "", look: "", world: "", dlg: null, pop: "", drawer: false, more: false, note: "", peek: null, find: "", tie: null, shot: "", exp: null, load: null, join: null, give: null, tree: "", fam: "", kin: "" };
+export const ui = { view: S.view, page: "", proj: "", char: "", charEdit: "", look: "", world: "", dlg: null, pop: "", drawer: false, more: false, note: "", peek: null, find: "", tie: null, shot: "", exp: null, load: null, join: null, give: null, tree: "", fam: "", kin: "", lay: "" };
 let noteT = 0;
 /* act: [what the button says, what it does] */
 export const toast = (t, act) => { ui.note = t; ui.act = act || null; clearTimeout(noteT); noteT = setTimeout(() => { ui.note = ""; ui.act = null; draw(); }, act ? 10000 : 5000); draw(); };
@@ -96,7 +96,7 @@ export async function openSpace(code) {
   S.cur = code;
   const i = info();
   if (i) i.at = Date.now();
-  Object.assign(ui, { page: "", proj: "", char: "", world: "", look: "", tie: null, peek: null, map: "", tree: "", fam: "", kin: "" });
+  Object.assign(ui, { page: "", proj: "", char: "", world: "", look: "", tie: null, peek: null, map: "", tree: "", fam: "", kin: "", lay: "" });
   const p = list(sp.projects)[0];
   if (p) pickProject(p.id);
   let soon = 0;
