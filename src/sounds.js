@@ -1,5 +1,6 @@
 /* Nudge sounds, chat sounds and places to write in. They are real recordings, made ready by tools/make-sounds.py. src/sounds/CREDITS.md says who recorded them. */
 import { S } from "./store.js";
+import { FIRST, FIRST_CHATS, makeFirst } from "./first-sounds.js";
 let ctx = null;
 export const audio = () => { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended") ctx.resume().catch(() => {}); return ctx; };
 /* browsers only allow sound after a first tap, so the first tap anywhere gets it ready, and the sounds that will be needed too */
@@ -17,9 +18,10 @@ export const SOUNDS = {
   Oud: "Desert strings", "Reed flute": "Far off over the dunes", "Desert drums": "A quick rhythm by the fire",
   "Sleigh bells": "Coming through the snow", Snowfall: "Single soft notes, coming down", Icicles: "Thin glass, very high", "Winter wind": "Wind, and a bell a long way off",
   Birdsong: "Birds on a spring morning", Blossom: "A light tune with a harp under it", "Spring rain": "Rain and two soft chords", "Summer night": "Crickets and a quiet guitar", "Autumn leaves": "Steps through dry leaves and a cello",
+  ...FIRST,
 };
 /* how the choice is sorted. Whatever isn't named here is in the first group */
-export const GROUPS = { "All-round": [], "Strings and harp": ["Harp", "Harp sweep", "Violin", "Cello", "Strings", "Pizzicato", "Lute"], Chords: ["Hopeful chords", "Sad chords", "Dreamy chord", "Dark chord"], "Japan and China": ["Koto", "Guzheng", "Erhu", "Bamboo flute", "Temple gong"], Western: ["Campfire guitar", "Saloon piano", "Harmonica", "Showdown"], Desert: ["Oud", "Reed flute", "Desert drums"], "Snow and winter": ["Sleigh bells", "Snowfall", "Icicles", "Winter wind"], "Spring, summer, autumn": ["Birdsong", "Blossom", "Spring rain", "Summer night", "Autumn leaves"] };
+export const GROUPS = { "All-round": [], "Strings and harp": ["Harp", "Harp sweep", "Violin", "Cello", "Strings", "Pizzicato", "Lute"], Chords: ["Hopeful chords", "Sad chords", "Dreamy chord", "Dark chord"], "Japan and China": ["Koto", "Guzheng", "Erhu", "Bamboo flute", "Temple gong"], Western: ["Campfire guitar", "Saloon piano", "Harmonica", "Showdown"], Desert: ["Oud", "Reed flute", "Desert drums"], "Snow and winter": ["Sleigh bells", "Snowfall", "Icicles", "Winter wind"], "Spring, summer, autumn": ["Birdsong", "Blossom", "Spring rain", "Summer night", "Autumn leaves"], "FOR MY WIFE": Object.keys(FIRST) };
 { const l = Object.values(GROUPS).flat(); GROUPS["All-round"] = Object.keys(SOUNDS).filter((n) => !l.includes(n)); }
 /* for messages in the chat: short and quiet, so they don't get on anyone's nerves */
 export const CHAT_GROUPS = {
@@ -27,12 +29,14 @@ export const CHAT_GROUPS = {
   "Soft notes": { "Two notes": "Up a step, very light", Marimba: "Two wooden notes", "Little bell": "One small, clear bell", "Harp pluck": "Two strings", "Music box": "Three tiny notes", Piano: "Two soft keys", Kalimba: "A thumb piano", Guitar: "Two nylon strings", "Koto pluck": "Two notes on a Japanese zither", Whistle: "Someone calling you over" },
   "Outside": { "Water drop": "One small drop", Bird: "A short chirp", Cricket: "On a warm evening", "Crunchy leaves": "One step in autumn" },
   "Pops and knocks": { "Soft pop": "Barely there", Bubbles: "Three little ones", Cork: "Out of the bottle", "Knuckles on wood": "Two light knocks" },
+  "FOR MY WIFE": FIRST_CHATS,
 };
 export const CHATS = Object.assign({}, ...Object.values(CHAT_GROUPS));
 
 /* every recording is fetched once and then kept, ready to play */
 const kept = new Map();
 const load = (kind, n) => {
+  if ((kind === "nudge" ? FIRST : FIRST_CHATS)[n] && kind !== "place") { const k = kind + n; if (!kept.has(k)) kept.set(k, makeFirst(kind, n)); return kept.get(k); }
   const u = urlFor(kind, n); if (!u) return Promise.reject(Error("no sound"));
   if (!kept.has(u)) kept.set(u, fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(Error(r.status)))).then((b) => new OfflineAudioContext(2, 1, 44100).decodeAudioData(b)).catch((e) => { kept.delete(u); throw e; }));
   return kept.get(u);

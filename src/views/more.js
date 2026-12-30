@@ -12,6 +12,7 @@ import { S, sp, ui, info, save, draw, go, ask, add, put, get, list, str, toast, 
 import { THEMES, PATTERNS, SHAPES, colors, wear, own, ownOne, asCode, fromCode } from "../themes.js";
 import { FONTS } from "../fonts.js";
 import { SOUNDS, GROUPS, CHATS, CHAT_GROUPS, ring, chime } from "../sounds.js";
+import { plain } from "../first-sounds.js";
 import { P, RATES, speed, play, toggle, addLink, addSounds, shared, places, shelve, unshelve, playable, together, listeners, volume } from "../music.js";
 import { isPic, isSound, addFiles, blobOf, download, used, urlOf } from "../media.js";
 import { tell, connect, people } from "../sync.js";
@@ -89,7 +90,7 @@ const notices = () => {
     ${tell1 ? html`<label class="tick"><input type="checkbox" .checked=${live(S.chatTell)} @change=${(e) => { S.chatTell = e.target.checked; save(); shareBell(); draw(); }} />For chat messages too</label>` : ""}
     ${on ? html`<div class="row">${android ? btn("Give them their own sound", openTone, { i: "music-note" }) : ""}${btn("Turn off on this device", async () => { await stopRing(); draw(); }, { k: "quiet" })}</div>` : ""}</section>`;
 };
-const tiles = (l, now, f) => html`<ul class="sounds">${l.map(([n, d]) => html`<li><button type="button" aria-pressed=${String(now === n)} @click=${() => f(n)}><strong>${n}</strong><small>${d}</small></button></li>`)}</ul>`;
+const tiles = (l, now, f) => html`<ul class="sounds">${l.map(([n, d]) => html`<li><button type="button" aria-pressed=${String(now === n)} @click=${() => f(n)}><strong>${plain(n)}</strong><small>${d}</small></button></li>`)}</ul>`;
 const sounds = () => {
   const g = GROUPS[ui.group] ? ui.group : Object.keys(GROUPS).find((k) => GROUPS[k].includes(S.sound)), all = Object.entries(CHAT_GROUPS), cg = CHAT_GROUPS[ui.cgroup] ? ui.cgroup : (all.find(([, l]) => l[S.chatSound]) || all[0])[0];
   return html`<section><h2>Sounds</h2><label class="f"><span>How loud</span><input type="range" min="0" max="1" step="0.05" .value=${String(S.vol)} @change=${(e) => { S.vol = +e.target.value; save(); ring(S.override || S.sound); }} /></label>
