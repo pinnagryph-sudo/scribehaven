@@ -2,8 +2,10 @@
    Parents stand above their children, couples side by side, and all children of a couple hang from one line. The same family always gives the same picture. */
 export const W = 132, H = 118;
 const PAIR = 64, SIB = 28, APART = 52, LANE = 16, HUES = ["#2b8a3e", "#1c7ed6", "#c2410c", "#7048e8", "#0b7285", "#a61e4d", "#8a6100", "#495057"];
-const DOWN = new Set(["parent", "adopted"]), COUPLE = new Set(["married", "partner", "ex"]);
-export const FAMILY = new Set([...DOWN, ...COUPLE, "sibling"]);
+const DOWN = new Set(["parent", "adopted"]), COUPLE = new Set(["married", "engaged", "partner", "ex"]);
+/* brothers and sisters of any kind stand side by side */
+export const SIBS = new Set(["sibling", "twin", "half", "step"]);
+export const FAMILY = new Set([...DOWN, ...COUPLE, ...SIBS]);
 const groups = (l) => { const up = new Map(l.map((x) => [x, x])), f = (x) => { while (up.get(x) !== x) x = up.get(x); return x; }; return { f, join: (a, b) => up.set(f(b), f(a)), up }; };
 
 /* Sorts the ties. "down" and "side" make the tree. "odd" are parents that can't be right next to the rest, most often because they were entered the wrong way round.
@@ -22,7 +24,7 @@ export function kinship(ids, ties) {
   /* with that mistake out of the way, a link that was refused before may be the right one */
   for (const o of odd.filter((x) => x.loop)) { const t = l.find((x) => x.id === o.id); down.push(t); if (loops() || couples.some((c) => (path(c.a, c.b) || path(c.b, c.a) || []).includes(t))) down.pop(); else odd.splice(odd.indexOf(o), 1); }
   const place0 = new Map(l.map((t, i) => [t, i])); down.sort((x, y) => place0.get(x) - place0.get(y));
-  for (const t of [...couples, ...l.filter((x) => x.type === "sibling")]) { const was = new Map(g.up); g.join(t.a, t.b); if (loops()) { g.up.clear(); was.forEach((v, k) => g.up.set(k, v)); far.push(t); } else side.push(t); }
+  for (const t of [...couples, ...l.filter((x) => SIBS.has(x.type))]) { const was = new Map(g.up); g.join(t.a, t.b); if (loops()) { g.up.clear(); was.forEach((v, k) => g.up.set(k, v)); far.push(t); } else side.push(t); }
   const parents = new Map(ids.map((i) => [i, []])), kids = new Map(ids.map((i) => [i, []])), mates = new Map(ids.map((i) => [i, new Map()])), sibs = new Map(ids.map((i) => [i, new Set()]));
   for (const t of down) { parents.get(t.b).push(t); kids.get(t.a).push(t.b); }
   for (const t of side) { const m = COUPLE.has(t.type) ? mates : null; if (m) { const best = (x, y) => { const o = m.get(x).get(y); if (!o || o.type === "ex") m.get(x).set(y, t); }; best(t.a, t.b); best(t.b, t.a); } else { sibs.get(t.a).add(t.b); sibs.get(t.b).add(t.a); } }
@@ -48,7 +50,7 @@ export function families(ids, ties) {
 export function line(k, roots) {
   const blood = new Set(), all = new Set(), go = (i) => { if (blood.has(i) || !k.kids.has(i)) return; blood.add(i); all.add(i); k.kids.get(i).forEach(go); k.sibs.get(i).forEach(go); };
   roots.forEach(go);
-  for (const i of blood) { for (const m of k.mates.get(i).keys()) all.add(m); for (const t of k.far) if (t.type !== "sibling" && (t.a === i || t.b === i)) { all.add(t.a); all.add(t.b); } for (const u of k.unions) if (u.parents.includes(i)) u.parents.forEach((p) => all.add(p)); }
+  for (const i of blood) { for (const m of k.mates.get(i).keys()) all.add(m); for (const t of k.far) if (!SIBS.has(t.type) && (t.a === i || t.b === i)) { all.add(t.a); all.add(t.b); } for (const u of k.unions) if (u.parents.includes(i)) u.parents.forEach((p) => all.add(p)); }
   return k.ids.filter((i) => all.has(i));
 }
 
@@ -82,7 +84,7 @@ function block(ids, k, color) {
   /* then it is improved: fewer crossings, partners and brothers and sisters together */
   const pairs = []; for (const [a, m] of k.mates) if (mine.has(a)) for (const [b, t] of m) if (k.place.get(a) < k.place.get(b) && row.get(a) === row.get(b)) pairs.push([a, b, t]);
   for (const u of unions) if (u.from.length === 2 && !pairs.some(([a, b]) => u.from.includes(a) && u.from.includes(b))) pairs.push([u.from[0], u.from[1], null]);
-  const bands = k.side.filter((t) => t.type === "sibling" && mine.has(t.a) && row.get(t.a) === row.get(t.b)), hops = chains.flatMap(({ c }) => c.slice(1).map((x, i) => [c[i], x]));
+  const bands = k.side.filter((t) => SIBS.has(t.type) && mine.has(t.a) && row.get(t.a) === row.get(t.b)), hops = chains.flatMap(({ c }) => c.slice(1).map((x, i) => [c[i], x]));
   const cost = () => {
     const x = new Map(); rows.forEach((r) => r.forEach((i, n) => x.set(i, n - (r.length - 1) / 2)));
     const segs = rows.map(() => []); let s = 0;
@@ -172,9 +174,9 @@ export function layout(ids, ties, wide = 1500) {
   if (loose.length) { if (at.size) { looseY = h + 54; h += 96; } const n = Math.max(3, Math.min(loose.length, Math.floor((Math.max(w, 700) + SIB) / (W + SIB)))); loose.forEach((i, q) => { at.set(i, { x: (q % n) * (W + SIB), y: h + ((q / n) | 0) * (H + SIB) }); }); w = Math.max(w, Math.min(n, loose.length) * (W + SIB) - SIB); h += Math.ceil(loose.length / n) * (H + SIB) - SIB; }
   /* couples from different generations: a curve behind the cards, with its heart where there is room */
   for (const t of k.far) {
-    const a = at.get(t.a), b = at.get(t.b), ax = a.x + W / 2, ay = a.y + H / 2, bx = b.x + W / 2, by = b.y + H / 2, d = Math.hypot(bx - ax, by - ay) || 1, cx = (ax + bx) / 2 + ((by - ay) / d) * 110, cy = (ay + by) / 2 - ((bx - ax) / d) * 110, c = t.type === "sibling" ? "#0b7285" : "#c2255c";
+    const a = at.get(t.a), b = at.get(t.b), ax = a.x + W / 2, ay = a.y + H / 2, bx = b.x + W / 2, by = b.y + H / 2, d = Math.hypot(bx - ax, by - ay) || 1, cx = (ax + bx) / 2 + ((by - ay) / d) * 110, cy = (ay + by) / 2 - ((bx - ax) / d) * 110, c = SIBS.has(t.type) ? "#0b7285" : "#c2255c";
     const on = (q) => [(1 - q) ** 2 * ax + 2 * q * (1 - q) * cx + q * q * bx, (1 - q) ** 2 * ay + 2 * q * (1 - q) * cy + q * q * by], hit = ([x, y]) => [...at.values()].some((p) => x > p.x - 18 && x < p.x + W + 18 && y > p.y - 18 && y < p.y + H + 18);
-    paths.push({ d: `M${ax} ${ay}Q${cx} ${cy} ${bx} ${by}`, c, dash: true, x: 0, y: 0 }); if (t.type !== "sibling") { const p = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82].map(on).find((q) => !hit(q)) || on(0.5); knots.push({ id: t.id, type: t.type, x: Math.round(p[0]), y: Math.round(p[1]) }); }
+    paths.push({ d: `M${ax} ${ay}Q${cx} ${cy} ${bx} ${by}`, c, dash: true, x: 0, y: 0 }); if (!SIBS.has(t.type)) { const p = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82].map(on).find((q) => !hit(q)) || on(0.5); knots.push({ id: t.id, type: t.type, x: Math.round(p[0]), y: Math.round(p[1]) }); }
   }
   return { at, paths, knots, w, h, looseY, loose, odd: k.odd };
 }

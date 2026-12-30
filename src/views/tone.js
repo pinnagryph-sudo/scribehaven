@@ -1,20 +1,29 @@
 /* A phone plays its standard sound for every website app, and no website may change that. The person can, once: this saves a sound and says where it goes. */
-import { html, btn, ib } from "../ui.js";
+import { html, btn, ib, icon } from "../ui.js";
 import { S, ui, save, draw, toast } from "../store.js";
 import { SOUNDS, asFile } from "../sounds.js";
 import { download } from "../media.js";
-import { notify } from "../mailbox.js";
+import { notify, rings, android } from "../mailbox.js";
+import { installed } from "../phone.js";
 import { NAME } from "../name.js";
 import { soundPick } from "./write.js";
 
 export const openTone = () => { ui.tone = true; draw(); };
+const done = () => { S.toned = true; save(); draw(); };
+/* for whoever had notifications before there was a guide. Shown until it was opened or closed once */
+const due = () => android && rings() && !S.toned;
+export const toneCard = (small) => !due() ? "" : small ? html`<div class="offer">${icon("music-note")}<p>Give ${NAME} its own notification sound?</p>${btn("Show me", () => { ui.tone = true; done(); }, { k: "main" })}${ib("x", "Don't ask again", done)}</div>`
+  : html`<div class="put-home">${icon("music-note")}<div><strong>Give ${NAME} its own notification sound</strong><p>Then you can tell a nudge from everything else on your phone.</p></div>${btn("Show me", () => { ui.tone = true; done(); }, { k: "main" })}${ib("x", "Don't show this again", done)}</div>`;
+/* Android lets a web page open the list of apps, but not the page of one app */
+const APPS = "intent:#Intent;action=android.settings.MANAGE_APPLICATIONS_SETTINGS;end";
+const opening = () => { ui.toneStuck = false; setTimeout(() => { if (ui.tone && !document.hidden && document.hasFocus()) { ui.toneStuck = true; draw(); } }, 1800); };
 export const toneBox = () => {
   if (!ui.tone) return "";
-  const shut = () => { ui.tone = false; draw(); }, n = SOUNDS[S.tone] ? S.tone : S.sound;
+  const shut = () => { ui.tone = ui.toneStuck = false; draw(); }, n = SOUNDS[S.tone] ? S.tone : S.sound;
   return html`<div class="veil" @click=${(e) => e.target === e.currentTarget && shut()}><div class="dlg" role="dialog" aria-modal="true" aria-label="Notification sound"><header><h2>A sound of its own</h2>${ib("x", "Close", shut)}</header>
     <p>Your phone uses its standard sound for ${NAME} until you choose another. You only have to do this once.</p>
     <ol class="steps"><li><strong>Save a sound to this phone</strong>${soundPick("Sound", n, "The one you nudge with", (v) => { S.tone = v || S.sound; save(); draw(); }, { own: S.sound })}${btn("Save the sound", async () => { download(await asFile(n), `${NAME} ${n}.wav`); toast("It's in your downloads."); }, { i: "download-simple", k: "main" })}</li>
-      <li><strong>Open the phone's settings for ${NAME}</strong><span>Send yourself a test, press and hold it, then tap Settings or the gear.</span>${btn("Send a test", () => notify(`${NAME} test`, { body: "Press and hold this to choose its sound.", tag: "test" }, () => {}).catch(() => {}), { i: "bell" })}</li>
-      <li><strong>Choose the sound</strong><span>Open the notification category, usually called “General”. Tap Sound, then the plus sign, and pick the file you saved.</span></li></ol>
+      <li><strong>Open the phone's settings</strong><span>${installed() ? `You get the list of your apps. Tap ${NAME}, then Notifications.` : `You get the list of your apps. ${NAME} isn't installed on this phone, so tap your browser there, then Notifications.`}</span><a class="b main" href=${APPS} @click=${opening}>${icon("gear-six")}Open settings</a>${ui.toneStuck ? html`<span class="stuck" role="status">Your phone didn't open its settings. Use the test below.</span>` : ""}<span>Another way: send yourself a test, press and hold it, then tap Settings or the gear.</span>${btn("Send a test", () => notify(`${NAME} test`, { body: "Press and hold this to choose its sound.", tag: "test" }, () => {}).catch(() => {}), { i: "bell" })}</li>
+      <li><strong>Choose the sound</strong><span>Tap the notification category, usually called “General”. Tap Sound, then the plus sign, and pick the file you saved.</span></li></ol>
     <p class="hint">No categories on a Samsung phone? Go to Settings, Notifications, Advanced settings and turn on “Manage notification categories for each app”.</p><div class="row end">${btn("Done", shut)}</div></div></div>`;
 };

@@ -38,3 +38,29 @@ export const daily = (day) => {
   const r = E.seeded("daily-" + day), genre = GENRES[(r() * GENRES.length) | 0][0];
   return (last = { ...E.makePrompt({ genre }, { genre: true }, r), day, use: { twist: true }, keep: {} });
 };
+
+/* ---- a genre, with people and places out of one's own world ---- */
+export const OWN_GENRES = GENRES.filter(([k]) => !/^(worldbuilding|nonfiction)$/.test(k));
+/* Romance and the 18+ genres never get anybody who is, or in one version was, under 18. The 18+ ones also want to know: whoever has no age is left out. */
+const MINOR = /\b(child|kid|kids|teen|teens|teenage|teenaged|teenager|minor|baby|toddler|infant|newborn|schoolboy|schoolgirl|boy|girl|preteen|adolescent|underage|(?:six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?! (?:hundred|thousand|centuries)))\b/i;
+const GROWN = /\b(eighteen|nineteen|twent\w+|thirt(?:y|ies)\w*|fort(?:y|ies)\w*|fift(?:y|ies)\w*|sixt(?:y|ies)\w*|sevent(?:y|ies)\w*|eight(?:y|ies)\w*|ninet(?:y|ies)\w*|hundreds?|thousands?|centur\w+|adult|ancient|immortal|ageless|middle-?aged|elderly)\b/i;
+const nums = (a) => (a.match(/\d+/g) || []).map(Number);
+export const fits = (genre, ages, role = "") => {
+  const g = E.genreById(genre); if (!g?.adult && !g?.adultsOnly) return true;
+  if (MINOR.test(role) || ages.some((a) => MINOR.test(a) || nums(a).some((n) => n < 18))) return false;
+  return !g.adult || nums(ages[0] || "").length > 0 || GROWN.test(ages[0] || "");
+};
+export const isAdult = (genre) => !!E?.genreById(genre)?.adult;
+export const grownUps = (genre) => { const g = E?.genreById(genre); return !!(g?.adult || g?.adultsOnly); };
+const one = (l) => l[(Math.random() * l.length) | 0], inThe = (n) => "in " + n.replace(/^The /, "the ");
+/* people: [{ name, ties: [{ name, how }] }], places: [name] */
+export const mine = (genre, people, places, first) => {
+  const who = first ? people[0] : one(people), use = { twist: true, heat: true, ending: true, consent: true }; let p;
+  /* some events bring their own place along. With places of one's own, those are the exception */
+  for (let i = 0; i < 12; i++) { p = E.makePrompt({ genre }, { genre: true }); if (p.setting || !places.length) break; }
+  const other = who && (who.ties.length ? one(who.ties) : one(people.filter((x) => x !== who && !who.no.has(x.id))));
+  if (who) p.character = who.name;
+  if (p.setting && places.length && Math.random() < 0.8) p.setting = inThe(one(places));
+  const [head, ...rest] = [E.promptParts({ ...p, shown: [] }).main, say({ ...p, use })];
+  return head + (other ? ` Also in it: ${other.name}${other.how ? `, ${other.how}` : ""}.` : p.other && !who ? ` Also in it: ${p.other}.` : "") + rest[0].slice(head.length);
+};

@@ -1,3 +1,4 @@
+import { toneCard } from "./tone.js";
 import { live, html, icon, btn, ib, num, plural, face, when, files, menu, field, pick, sure } from "../ui.js";
 import { loses, S, sp, ui, info, save, draw, go, ask, add, addPage, list, get, pagesOf, pickProject, pickPage, words, drop, today, newSpace, openSpace, put, str, toast, index } from "../store.js";
 import { people, link, connect } from "../sync.js";
@@ -55,6 +56,7 @@ export const desk = () => {
   return html`<div class="page desk">
     ${loses.now ? html`<p class="loses" role="alert"><strong>Nothing you write here is saved.</strong> This window can't store anything. Open the file in Chrome, or use the website.</p>` : ""}
     ${couldInstall() && !S.noInstall ? html`<div class="put-home">${icon("download-simple")}<div><strong>Install Scribehaven on this phone</strong><p>It gets its own icon, opens full screen and works without a connection.</p></div>${btn(canInstall() ? "Install" : "Show me how", () => (canInstall() ? install() : ask({ title: "Install Scribehaven", line: howTo(), ok: "OK", done: () => {} })), { k: "main" })}${ib("x", "Don't show this again", () => { S.noInstall = true; save(); draw(); })}</div>` : ""}
+    ${toneCard()}
     <header class="hello"><div><h1>${i.name}</h1><p>Hi ${S.nick}. ${i.open ? (here.length ? `${here.map((p) => p.nick).join(", ")} ${here.length > 1 ? "are" : "is"} here with you.` : (!mail.on && link.why) || "Shared. Nobody else is here at the moment.") : loses.now ? "Private." : "Private. Saved only on this device."}${w && here.length ? ` It's ${w.pid === S.pid ? "your" : w.nick + "'s"} turn.` : ""}</p></div>
       <div class="row">${last ? btn(blank ? "Start writing" : `Go on with “${last.title || "Untitled"}”`, () => go("write"), { k: "main", i: "pencil-line" }) : ""}${btn(i.open ? "Invite someone" : "Write with someone", share, { i: "user-plus" })}</div></header>
     <section><div class="row"><h2>Projects</h2><span class="gap"></span>${btn("See all", () => go("library"), { k: "quiet" })}${btn("Import files", () => importFiles(), { i: "upload-simple", k: "quiet wide" })}${btn("New project", newProject, { i: "plus", k: "quiet" })}</div>${l.length ? html`<ul class="shelf">${l.map((p) => card(p))}</ul>` : sp.projects.size ? html`<p>Everything so far is in the next section.</p>` : html`<p>No projects yet.</p>`}</section>${givenList(card)}

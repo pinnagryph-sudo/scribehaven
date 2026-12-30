@@ -346,3 +346,13 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 }
 .tools>select{padding:4px 22px 4px 8px!important;background-position:right 11px center,right 6px center}
 .foot .pop select,.tools .pop select{border-color:var(--line);background-color:var(--paper)}
+/* relationships: one mark for each kind */
+.knot.partner{color:#e64980;border-color:#e64980}.knot.engaged{background:#fff0f6}
+.bond{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border-radius:50%;background:var(--paper);border:2px solid var(--c);color:color-mix(in srgb,var(--c) 72%,var(--ink));font-size:15px}.bond.more{--c:var(--line);font-size:12px;font-weight:700;color:var(--ink)}
+.bonds{position:absolute;z-index:2;display:flex;gap:2px;translate:calc(-100% + 12px) -50%}button.bond:hover{background:var(--tint)}
+.key{max-width:calc(100% - 24px)}.key .bond{width:22px;height:22px;font-size:12px}
+.tag{display:inline-flex;align-items:center;gap:5px}.tag .i,.kin .i,.tie-i .i{color:color-mix(in srgb,var(--c,currentColor) 72%,var(--ink))}.tie-i .i{margin-right:5px;vertical-align:-2px}.kin button{display:inline-flex;align-items:center;gap:6px}
+.tray.roles{flex-wrap:wrap;align-items:flex-start;max-height:min(46vh,420px);overflow:auto;mask-image:none;gap:10px 22px}.tray.roles>p{flex:1 1 220px;margin:6px 0}.roles section{flex:1 1 100%}.roles h3{margin:0 0 6px;font-size:14px;color:var(--soft)}.roles section>div{display:flex;flex-wrap:wrap;gap:6px}
+.role{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px 0 10px;border-radius:19px;border:1px solid var(--line);background:var(--paper);font-size:15px}.role:hover{border-color:var(--c);background:var(--tint)}.role .i{font-size:18px;color:color-mix(in srgb,var(--c) 72%,var(--ink))}
+.steps a.b{width:max-content;text-decoration:none}.steps .stuck{font-weight:650}
+.tag.tiny{padding:5px;border-radius:50%;font-size:15px}
