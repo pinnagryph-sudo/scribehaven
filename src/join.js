@@ -29,6 +29,8 @@ const join1 = (from, into) => {
   const twin = new Map(linesOf(from).map((l) => [l.id, linesOf(into).find((x) => str(x.name).toLowerCase() === str(l.name).toLowerCase())?.id]));
   for (const [id, same] of twin) if (same) { addText(id, same, ""); sp.lines.delete(id); } else put(sp.lines, id, { proj: into });
   for (const p of pagesOf(into)) if (p.lines) put(sp.pages, p.id, { lines: [...new Set(str(p.lines).split(" ").map((x) => twin.get(x) || x))].join(" ") });
+  /* the arc of a character in both stories: what is only in one of them is kept, and two different answers stand one after the other */
+  for (const a of list(sp.arcs).filter((x) => x.proj === from)) { const { id, ...r } = a, to = `${r.char}|${into}`, has = get(sp.arcs, to) || {}, o = {}; for (const k of ["from", "turn", "to"]) { const [x, y] = [str(has[k]).trim(), str(r[k]).trim()]; if (y) o[k] = x && x !== y ? `${x} / ${y}` : y; } put(sp.arcs, to, { char: r.char, proj: into, ...o }); sp.arcs.delete(id); }
   for (const w of list(sp.world).filter((x) => x.proj === from)) put(sp.world, w.id, { proj: into });
   for (const m of list(sp.media)) if (m.proj === from || m.owner === from) put(sp.media, m.id, { proj: m.proj === from ? into : m.proj, owner: m.owner === from ? into : m.owner });
   for (const s of list(sp.spots).filter((x) => x.id.startsWith(from + "|"))) { const to = into + s.id.slice(from.length); if (!sp.spots.has(to)) put(sp.spots, to, { x: s.x, y: s.y }); sp.spots.delete(s.id); }

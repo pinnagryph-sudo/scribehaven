@@ -1,6 +1,6 @@
 /* The plan of a story. A card on the board is the section itself, so the plan and the text can't drift apart.
    What a section needs for it is kept in its record: pov, place, who and lines (ids with spaces between them). What happens in it is a long text that two people can type in at once. */
-import { sp, get, put, add, list, pagesOf, placePages, text, str, COLORS } from "./store.js";
+import { sp, get, put, add, list, pagesOf, addPage, placePages, text, str, COLORS } from "./store.js";
 
 export const ids = (v) => str(v).split(" ").filter(Boolean);
 export const story = (proj) => pagesOf(proj).filter((p) => p.kind !== "notes");
@@ -24,3 +24,25 @@ export const nudgeCard = (proj, id, by) => {
 export const gap = (l, has) => { let best = [0, null], last = -1; l.forEach((p, i) => { if (!has(p)) return; if (last >= 0 && i - last - 1 > best[0]) best = [i - last - 1, l[last]]; last = i; }); return [...best, last < 0 ? 0 : l.length - 1 - last, l[last]]; };
 /* storylines of one story in another one: the one with the same name, or a new one */
 export const linesFor = (lines, into) => ids(lines).map((id) => { const l = get(sp.lines, id); if (!l || l.proj === into) return l && id; const has = linesOf(into).find((x) => str(x.name).toLowerCase() === str(l.name).toLowerCase()); if (has) return has.id; const n = newLine(into, str(l.name)); put(sp.lines, n, { color: l.color }); const t = sumOf(id); if (t) text(n, "notes").insert(0, t); return n; }).filter(Boolean).join(" ");
+
+/* a character's arc: one record for the whole story and one for each section. The id says whose it is and where */
+export const arcOf = (char, proj) => get(sp.arcs, `${char}|${proj}`) || {};
+export const stepOf = arcOf;
+export const setArc = (char, kind, id, o) => put(sp.arcs, `${char}|${id}`, { char, [kind]: id, ...o });
+/* An outline goes into a story either as new chapters, or onto the chapters that are already there, at the place where each step usually comes. What a step says stands on the card as a hint and is never taken for something the writers wrote.
+   Returns how to take it back */
+export const useOutline = (proj, o, fit) => {
+  const l = groups(proj).filter((g) => g.head).map((g) => g.head), made = [], was = [];
+  sp.doc.transact(() => {
+    if (fit && l.length) {
+      const say = new Map(); o.steps.forEach(([at, t, d]) => { const p = l[Math.min(l.length - 1, Math.floor(at * l.length))]; say.set(p.id, [...(say.get(p.id) || []), `${t}: ${d}`]); });
+      for (const p of l) { was.push([p.id, { hint: str(p.hint) }]); put(sp.pages, p.id, { hint: (say.get(p.id) || []).join("\n") }); }
+    } else {
+      /* a new project has one empty chapter, which becomes the first step */
+      const only = story(proj), first = only.length === 1 && !only[0].words && !planned(only[0]) && !only[0].hint ? only[0] : null;
+      o.steps.forEach(([, t, d], i) => { if (!i && first) { was.push([first.id, { title: str(first.title), hint: "" }]); put(sp.pages, first.id, { title: t, hint: d }); } else { const id = addPage(proj, t, "chapter"); put(sp.pages, id, { hint: d }); made.push(id); } });
+    }
+  });
+  /* chapters somebody has started on in the meantime stay */
+  return { n: made.length + (fit ? 0 : was.length), undo: () => sp.doc.transact(() => { for (const [id, x] of was) if (sp.pages.has(id)) put(sp.pages, id, x); for (const id of made) { const p = get(sp.pages, id); if (p && !p.words && !planned(p)) sp.pages.delete(id); } }) };
+};

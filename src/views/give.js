@@ -43,12 +43,12 @@ async function gather(g) {
   const media = list(sp.media).filter((m) => m.id === (g.kind === "photo" ? g.id : "") || covers.has(m.id) || said.includes(`"${m.id}"`) || worlds.has(m.owner) || (c.ids.has(m.owner) && (!m.proj || c.reals.has(m.proj))));
   const notes = {}, note = (id) => { const t = text(id, "notes").toString(); if (t) notes[id] = t; };
   [...c.cast, ...c.looks, ...c.world].forEach((x) => note(x.id)); const times = project && g.kind === "story" && g.notes ? list(sp.times).filter((t) => t.proj === project.id) : []; times.forEach((t) => note(t.id)); if (project && g.kind === "story" && g.notes) note("project-" + project.id);
-  if (g.notes) c.pages.forEach((p) => note(p.id)); const lines = g.notes && project ? list(sp.lines).filter((l) => l.proj === project.id && (g.kind === "story" || c.pages.some((p) => idsIn(p.lines).includes(l.id)))) : []; lines.forEach((l) => note(l.id));
+  if (g.notes) c.pages.forEach((p) => note(p.id)); const lines = g.notes && project ? list(sp.lines).filter((l) => l.proj === project.id && (g.kind === "story" || c.pages.some((p) => idsIn(p.lines).includes(l.id)))) : []; lines.forEach((l) => note(l.id)); const mine = new Set(c.pages.map((p) => p.id)), arcs = g.notes && project ? list(sp.arcs).filter((a) => c.ids.has(a.char) && (mine.has(a.page) || (g.kind === "story" && a.proj === project.id))) : [];
   const every = list(sp.cast), spots = [];
   for (const map of ["all", ...c.reals]) for (const x of c.cast) { const s = get(sp.spots, `${map}|${x.id}`), i = every.findIndex((e) => e.id === x.id); if (s || (map === "all" && g.kind === "tree")) spots.push({ map, id: x.id, x: s?.x ?? 40 + (i % 5) * 192, y: s?.y ?? 40 + ((i / 5) | 0) * 198 }); }
   const names = new Map(c.looks.map((l) => [l.proj, realityName(l)])), blobs = new Map();
   for (const m of media) { const b = await blobOf(m.id); if (b) blobs.set(m.id, b); }
-  return { ...c, plan: g.notes, docs, times, lines, project, media, notes, spots, names, blobs };
+  return { ...c, plan: g.notes, docs, times, lines, arcs, project, media, notes, spots, names, blobs };
 }
 async function send(g, name) {
   if (g.busy) return; g.busy = true; draw();
@@ -78,7 +78,8 @@ async function send(g, name) {
       for (const m of b.media) { if (had.has(m.id)) continue; const { id: was, ...r } = m; put(sp.media, to(was), { ...r, src: was, owner: to(r.owner) || "board", section: to(r.owner) || r.owner === "board" ? r.section : "Mood board", proj: real.get(r.proj) || "" }); }
       const lastTime = list(sp.times).at(-1)?.order ?? 0; b.times.forEach((t, i) => { const { id: was, ...r } = t, now = uid(); add(sp.times, { ...r, proj, page: to(r.page), who: str(r.who).split(" ").map(to).filter(Boolean).join(" "), order: lastTime + (i + 1) * 1000 }, now); note(was, now); });
       for (const l of b.lines) { const { id: was, ...r } = l, now = uid(); id.set(was, now); add(sp.lines, { ...r, proj }, now); note(was, now); }
-      for (const { p } of b.docs) { const { id: was, pov, place, who, lines, ...r } = p, many = (x) => idsIn(x).map(to).filter(Boolean).join(" "); put(sp.pages, to(was), { ...r, proj, ...(b.plan ? { pov: to(pov), place: to(place), who: many(who), lines: many(lines) } : {}) }); note(was, to(was)); }
+      for (const a of b.arcs) { const { id: _, ...r } = a, where = r.page ? to(r.page) : proj; put(sp.arcs, `${to(r.char)}|${where}`, { ...r, char: to(r.char), ...(r.page ? { page: where } : { proj }) }); }
+      for (const { p } of b.docs) { const { id: was, pov, place, who, lines, hint, ...r } = p, many = (x) => idsIn(x).map(to).filter(Boolean).join(" "); put(sp.pages, to(was), { ...r, proj, ...(b.plan ? { pov: to(pov), place: to(place), who: many(who), lines: many(lines), hint: str(hint) } : {}) }); note(was, to(was)); }
       if (gid) put(sp.given, gid, { kind: g.kind === "page" ? "story" : g.kind, ref: g.kind === "tree" ? gid : proj || to(g.id), t: g.t, n: S.nick, by: S.pid, at: now, order: now, c: b.cast.length, who: g.kind === "tree" ? b.cast.map((c) => to(c.id)).join(" ") : "" });
     });
     for (const { p, doc } of b.docs) { let d = doc; for (const m of b.media) d = d.replaceAll(`"${m.id}"`, `"${to(m.id)}"`); pour(to(p.id), JSON.parse(d)); }

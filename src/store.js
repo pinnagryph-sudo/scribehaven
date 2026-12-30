@@ -88,7 +88,7 @@ export async function openSpace(code) {
   sp?.idb.destroy();
   sp?.doc.destroy();
   const m = (n) => doc.getMap(n);
-  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), times: m("times"), lines: m("lines"), gone: m("gone"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
+  sp = { code, doc, idb, meta: m("meta"), projects: m("projects"), pages: m("pages"), cast: m("cast"), looks: m("looks"), world: m("world"), media: m("media"), ties: m("ties"), families: m("families"), spots: m("spots"), tracks: m("tracks"), now: m("now"), snaps: m("snaps"), links: m("links"), given: m("given"), notes: m("remarks"), times: m("times"), lines: m("lines"), arcs: m("arcs"), gone: m("gone"), people: m("people"), writers: m("writers"), chat: doc.getArray("chat") };
   hold(sp);
   sp.writers.set(String(doc.clientID), S.pid);
   S.cur = code;
@@ -184,11 +184,11 @@ export const drop = (what, id) => sp.doc.transact(() => {
     /* of a whole project only the versions saved by hand and the newest one are kept, or it would get very big */
     const s = list(sp.snaps).filter((x) => x.page === p.id).sort((a, b) => b.at - a.at), top = s.find((x) => x.auto); s.forEach((x) => (whole || !x.auto || x === top ? out("snaps", x) : sp.snaps.delete(x.id)));
     const l = list(sp.notes).filter((x) => x.page === p.id).map((x) => x.id); gone("notes", (x) => l.includes(x.id) || l.includes(x.to));
-    list(sp.times).filter((x) => x.page === p.id).forEach((x) => clear("times", x, "page")); out("pages", p);
+    list(sp.times).filter((x) => x.page === p.id).forEach((x) => clear("times", x, "page")); gone("arcs", (x) => x.page === p.id); out("pages", p);
   };
   const n = what === "projects" ? pagesOf(id).length : 0;
-  if (what === "projects") { pagesOf(id).forEach((p) => page(p)); gone("looks", (x) => x.proj === id); gone("times", (x) => x.proj === id); gone("lines", (x) => x.proj === id); list(sp.world).filter((x) => x.proj === id).forEach((x) => clear("world", x, "proj")); }
-  if (what === "cast") { gone("looks", (x) => x.char === id); gone("ties", (x) => x.a === id || x.b === id); }
+  if (what === "projects") { pagesOf(id).forEach((p) => page(p)); gone("looks", (x) => x.proj === id); gone("times", (x) => x.proj === id); gone("lines", (x) => x.proj === id); gone("arcs", (x) => x.proj === id); list(sp.world).filter((x) => x.proj === id).forEach((x) => clear("world", x, "proj")); }
+  if (what === "cast") { gone("looks", (x) => x.char === id); gone("ties", (x) => x.a === id || x.b === id); gone("arcs", (x) => x.char === id); }
   if (what === "cast" || what === "world" || what === "projects") gone("media", (x) => x.owner === id);
   if (what === "pages") page(me, true); else out(what, me);
   put(sp.gone, `${what}|${id}`, { what, ref: id, name: str(me.title || me.name || me.cap) || (what === "media" ? "Photo" : "Untitled"), by: str(S.nick), at: Date.now(), n, recs, was });

@@ -7,7 +7,7 @@ const KINDS = { projects: "Project", pages: "Section", cast: "Character", world:
 export const kindOf = (g) => KINDS[g.what] || "";
 export const trash = () => list(sp.gone).sort((a, b) => b.at - a.at);
 export const daysLeft = (g) => Math.max(1, Math.ceil((g.at + DAYS * 864e5 - Date.now()) / 864e5));
-const map = (m) => (["projects", "pages", "cast", "looks", "world", "media", "ties", "snaps", "notes", "times", "lines"].includes(m) ? sp[m] : null);
+const map = (m) => (["projects", "pages", "cast", "looks", "world", "media", "ties", "snaps", "notes", "times", "lines", "arcs"].includes(m) ? sp[m] : null);
 
 /* Puts something back. Returns where it went if that isn't where it was */
 export const putBack = (key) => {
@@ -24,7 +24,7 @@ export const putBack = (key) => {
       const t = map(m); if (!t || t.has(id)) continue;
       /* a relationship needs both people. If the other one is deleted too, it waits and comes back with them */
       if (id !== g.ref) {
-        const inBin = (k, x) => bin.find((b) => b.what === k && b.ref === x), who = m === "ties" ? [o.a, o.b] : m === "looks" ? [o.char] : [], gone = who.filter((x) => !live("cast", x)), tale = /^(ties|looks|times|lines)$/.test(m) && o.proj && !live("projects", o.proj) ? o.proj : "";
+        const inBin = (k, x) => bin.find((b) => b.what === k && b.ref === x), who = m === "ties" ? [o.a, o.b] : m === "looks" || m === "arcs" ? [o.char] : [], gone = who.filter((x) => !live("cast", x)), tale = /^(ties|looks|times|lines)$/.test(m) && o.proj && !live("projects", o.proj) ? o.proj : "";
         const other = gone.map((x) => inBin("cast", x)).find(Boolean) || (tale && inBin("projects", tale));
         if (other) { put(sp.gone, other.id, { recs: [...(get(sp.gone, other.id).recs || []), [m, id, o]] }); continue; }
         if (gone.length) continue;

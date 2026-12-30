@@ -3,7 +3,7 @@ import { zipSync, strToU8 } from "fflate";
 import { sp, get, pagesOf, list, str, text } from "./store.js";
 import { jsonOf, plain } from "./editor.js";
 import { coverImage } from "./covers.js";
-import { story, planned, linesOf, linesIn, whoIn } from "./plot.js";
+import { story, planned, linesOf, linesIn, whoIn, arcOf, stepOf } from "./plot.js";
 import { blobOf, download } from "./media.js";
 import { FILES } from "./fonts.js";
 import { storyPara, own, cssOf, roomy, LINE } from "./para.js";
@@ -33,6 +33,7 @@ export function bible(proj) {
   const world = list(sp.world).filter((w) => !proj || !w.proj || w.proj === proj).map((w) => ({ title: w.name || "No name", kind: "chapter", doc: { type: "doc", content: [P(w.kind, [{ type: "italic" }]), ...pic(w.cover), ...Object.entries(w).filter(([k]) => k.startsWith("f:")).flatMap(([k, v]) => L(k.slice(2), str(v))), ...long(w.id, "notes")] } }));
   const times = list(sp.times).filter((t) => !proj || !t.proj || t.proj === proj), ages = times.length ? [{ title: "Timeline", kind: "chapter", doc: { type: "doc", content: times.flatMap((t) => [...L(str(t.when) || "Then", str(t.title) || "No name"), ...long(t.id, "notes")]) } }] : [];
   const secs = proj ? story(proj).filter(planned) : [], plan = secs.length ? [{ title: "Plot", kind: "chapter", doc: { type: "doc", content: [...linesOf(proj).flatMap((l) => [...L("Storyline", str(l.name)), ...long(l.id, "notes")]), ...secs.flatMap((s) => [H(str(s.title) || "Untitled"), ...L("Point of view", str(get(sp.cast, s.pov)?.name)), ...L("Where it happens", str(get(sp.world, s.place)?.name)), ...L("Who is there", whoIn(s).map((c) => str(c.name)).filter(Boolean).join(", ")), ...L("Storylines", linesIn(s).map((l) => str(l.name)).join(", ")), ...long(s.id, "notes")])] } }] : [];
+  const bent = proj ? list(sp.cast).map((c) => { const a = arcOf(c.id, proj), l = story(proj).map((s) => [s, stepOf(c.id, s.id)]).filter(([, x]) => x.change || x.knows), top = [...L("At the start", str(a.from)), ...L("What changes them", str(a.turn)), ...L("At the end", str(a.to))]; return top.length || l.length ? [H(c.name || "No name"), ...top, ...l.flatMap(([s, x]) => [...L(str(s.title) || "Untitled", str(x.change) || " "), ...L("What they know now", str(x.knows))])] : []; }).flat() : []; if (bent.length) plan.push({ title: "Character arcs", kind: "chapter", doc: { type: "doc", content: bent } });
   return { title: `The world of ${p?.title || sp.meta.get("name")}`, author: "", about: "", pages: [...cast, ...world, ...plan, ...ages].map((g) => ({ ...g, doc: { ...g.doc, content: g.doc.content.length ? g.doc.content : [P("")] } })), look: { font: "Literata", size: 16, line: 1.5, first: 0, before: 0, after: 9, brk: "* * *" } };
 }
 export const LABEL = { nicks: "Also called", pronouns: "Pronouns", age: "Age", role: "Role", species: "Kind", look: "Looks", personality: "Personality", voice: "Voice", wants: "Wants", fears: "Fears", secret: "Secret", flaw: "Flaw", quirk: "Habit", alias: "Goes by", change: "What is different here" };
