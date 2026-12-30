@@ -11,7 +11,7 @@ import { U, BUILD, can, auto, setAuto, check, update } from "../update.js";
 import { S, sp, ui, info, save, draw, go, ask, add, put, get, list, str, toast, COLORS, openSpace, uid, drop } from "../store.js";
 import { THEMES, PATTERNS, SHAPES, colors, wear, own, ownOne, asCode, fromCode } from "../themes.js";
 import { FONTS } from "../fonts.js";
-import { SOUNDS, GROUPS, CHATS, ring, chime } from "../sounds.js";
+import { SOUNDS, GROUPS, CHATS, CHAT_GROUPS, ring, chime } from "../sounds.js";
 import { P, RATES, speed, play, toggle, addLink, addSounds, shared, places, shelve, unshelve, playable, together, listeners, volume } from "../music.js";
 import { isPic, isSound, addFiles, blobOf, download, used, urlOf } from "../media.js";
 import { tell, connect, people } from "../sync.js";
@@ -91,12 +91,12 @@ const notices = () => {
 };
 const tiles = (l, now, f) => html`<ul class="sounds">${l.map(([n, d]) => html`<li><button type="button" aria-pressed=${String(now === n)} @click=${() => f(n)}><strong>${n}</strong><small>${d}</small></button></li>`)}</ul>`;
 const sounds = () => {
-  const g = GROUPS[ui.group] ? ui.group : Object.keys(GROUPS).find((k) => GROUPS[k].includes(S.sound));
+  const g = GROUPS[ui.group] ? ui.group : Object.keys(GROUPS).find((k) => GROUPS[k].includes(S.sound)), all = Object.entries(CHAT_GROUPS), cg = CHAT_GROUPS[ui.cgroup] ? ui.cgroup : (all.find(([, l]) => l[S.chatSound]) || all[0])[0];
   return html`<section><h2>Sounds</h2><label class="f"><span>How loud</span><input type="range" min="0" max="1" step="0.05" .value=${String(S.vol)} @change=${(e) => { S.vol = +e.target.value; save(); ring(S.override || S.sound); }} /></label>
     <h3>Your nudge</h3><p>This is what others hear when you nudge them. You can also give a story or section its own sound, either in the nudge itself or with the brush button under the page.</p>
-    ${seg("Kind of sound", g, Object.keys(GROUPS).map((k) => [k, k]), (v) => { ui.group = v; draw(); })}${tiles(GROUPS[g].map((n) => [n, SOUNDS[n][0]]), S.sound, (n) => { S.sound = n; save(); ring(n); draw(); })}
+    ${seg("Kind of sound", g, Object.keys(GROUPS).map((k) => [k, k]), (v) => { ui.group = v; draw(); })}${tiles(GROUPS[g].map((n) => [n, SOUNDS[n]]), S.sound, (n) => { S.sound = n; save(); ring(n); draw(); })}
     ${pick("What I hear when I'm nudged", S.override, [["", "Whatever they picked"], ...Object.keys(SOUNDS).map((n) => [n, "Always " + n])], (v) => { S.override = v; save(); if (v) ring(v); draw(); })}
-    <h3>Chat messages</h3>${tiles([...Object.entries(CHATS).map(([n, [d]]) => [n, d]), ["None", "No sound"]], CHATS[S.chatSound] ? S.chatSound : "None", (n) => { S.chatSound = n; save(); chime(n); draw(); })}</section>`;
+    <h3>Chat messages</h3><p>This is what you hear when a message comes in.</p>${seg("Kind of chat sound", cg, all.map(([k]) => [k, k]), (v) => { ui.cgroup = v; draw(); })}${tiles([...Object.entries(CHAT_GROUPS[cg]), ["None", "No sound"]], CHATS[S.chatSound] ? S.chatSound : "None", (n) => { S.chatSound = n; save(); chime(n); draw(); })}</section>`;
 };
 export const settings = () => {
   if (Date.now() - asked > 15000) weigh();
