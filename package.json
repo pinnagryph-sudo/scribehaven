@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "site": "vite build && node tools/single.mjs && cp download/Scribehaven-Windows.zip dist/ && test -s dist/version.json && test -s dist/phone.txt",
+    "site": "vite build && node tools/single.mjs && test -s dist/version.json && test -s dist/phone.txt",
     "test": "node tests/run.mjs"
   },
   "dependencies": {
