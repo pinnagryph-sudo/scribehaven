@@ -11,7 +11,7 @@ import { start, stop, people, link, onAware, tell } from "./sync.js";
 import { wear } from "./themes.js";
 import { learnNames, repaint, jsonOf, plain, close, paintTalk } from "./editor.js";
 import { listen, tellMe, tellApart, unread, me } from "./people.js";
-import { popOut, P, toggle, step, seek, quit, volume, now, clock, leaveSpace, together, listeners } from "./music.js";
+import { popOut, P, toggle, step, seek, quit, volume, now, clock, leaveSpace, together, listeners, waiting, dontWait } from "./music.js";
 import { addFiles, isPic, download } from "./media.js";
 import { FORMATS, gather, bible, out } from "./files.js";
 import { giveBox, news } from "./views/give.js";
@@ -75,9 +75,9 @@ const mmss = (s) => `${(s / 60) | 0}:${String((s | 0) % 60).padStart(2, "0")}`;
 clock.add((p, l) => { const t = document.querySelector("#pos"), r = document.querySelector("#line"); if (t) t.textContent = l ? `${mmss(p)} / ${mmss(l)}` : mmss(p); if (r && document.activeElement !== r) { r.max = l || 1; r.value = p; } });
 const dock = () => {
   if (!P.t) return "";
-  const [p, l, got] = now(), live0 = P.live && listeners().length;
-  return html`<section class="dock" aria-label="Music"><div class="row">${P.t.kind === "place" ? "" : ib("skip-back", "Previous", () => step(-1))}${ib(P.on ? "pause" : "play", P.on ? "Pause" : "Play", toggle, { k: "main" })}${ib("skip-forward", "Next", () => step(1))}</div>
-    <div class="what"><strong>${P.t.title}</strong><small>${P.err || (P.busy ? `Getting it from someone who has it${got ? `, ${got}%` : ""}` : live0 ? `${P.on && P.gap !== null && Math.abs(P.gap) < 0.3 ? "In step" : P.on ? "Getting in step" : "Paused"} with ${listeners().map((x) => x.nick).join(", ")}` : P.live ? "Others can join from the Music page" : "Only you hear this")}</small></div>
+  const [p, l, got] = now(), live0 = P.live && listeners().length, w = waiting(), held = w.who.join(" and ");
+  return html`<section class=${"dock" + (w.hold || w.me ? " dock-wait" : "")} aria-label="Music"><div class="row">${P.t.kind === "place" ? "" : ib("skip-back", "Previous", () => step(-1))}${ib(P.on ? "pause" : "play", P.on ? "Pause" : "Play", toggle, { k: "main" })}${ib("skip-forward", "Next", () => step(1))}</div>
+    <div class="what"><strong>${P.t.title}</strong><small role="status">${P.err || (w.hold && w.me ? "Everyone is waiting until your video is ready" : w.hold ? (held ? `Waiting for ${held}, who may be watching an ad` : "Starting again together") : w.me ? "You'll catch up when your video is ready" : held && P.on ? `${held} will catch up in a moment` : P.busy ? `Getting it from someone who has it${got ? `, ${got}%` : ""}` : live0 ? `${P.on && P.gap !== null && Math.abs(P.gap) < 0.3 ? "In step" : P.on ? "Getting in step" : "Paused"} with ${listeners().map((x) => x.nick).join(", ")}` : P.live ? "Others can join from the Music page" : "Only you hear this")}</small></div>${w.hold && !w.me && held ? btn("Don't wait", dontWait, { k: "go-on", tip: "Play on without them. They'll catch up." }) : ""}
     ${P.t.kind === "place" ? "" : html`<input id="line" type="range" min="0" max=${l || 1} step="1" .value=${live(String(p))} aria-label="Position" @change=${(e) => seek(+e.target.value)} /><span id="pos" .textContent=${l ? `${mmss(p)} / ${mmss(l)}` : ""}></span>`}
     ${P.t.kind === "place" ? "" : pace()}<label class="vol">${icon("speaker-high")}<input type="range" min="0" max="1" step="0.02" .value=${String(S.mvol)} aria-label="Volume of the music" @input=${(e) => volume(+e.target.value)} /></label>
     ${info().open ? ib("users-three", P.live ? "Stop listening together" : "Listen together", together, { on: P.live }) : ""}${ib("x", "Stop the music", quit)}</section>`;

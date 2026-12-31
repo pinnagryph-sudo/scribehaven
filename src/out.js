@@ -31,6 +31,8 @@ export class FarPlayer {
   load() { this.say("load", { src: this.o.videoId, start: this.o.playerVars.start, vol: this.v }); }
   say(k, o) { if (cur === this && win) ch.postMessage({ k, n: this.n, ...o }); }
   getCurrentTime() { const s = this.s; return s.state === 1 ? s.pos + Math.min(3, Math.max(0, (Date.now() - s.at) / 1000)) * s.rate : s.pos; }
+  /* what the window really said last, without guessing on from there */
+  said() { return this.s.pos; }
   getDuration() { return this.s.len; }
   getPlayerState() { return this.s.state; }
   getPlaybackRate() { return this.s.rate; }

@@ -514,3 +514,5 @@ html:has(.veil) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 @media(max-width:899px) and (orientation:portrait){.queue.yt-found{width:min(440px,96vw)}}
 @media(max-height:479px) and (min-width:560px){.queue,.queue.yt-found{flex-basis:250px}.queue .vid-pic,.queue.yt-found .vid-pic{width:84px}}
 .dlg a.b.quiet{text-decoration:none}
+.dock .go-on{flex:none;min-height:36px;padding:0 12px}
+@media(max-width:899px){.dock-wait{flex-wrap:wrap;row-gap:4px}.dock-wait .what{order:-1;flex:1 1 100%;padding-inline:6px}.dock-wait .what small{white-space:normal}.dock-wait .go-on{margin-inline-start:auto}}
