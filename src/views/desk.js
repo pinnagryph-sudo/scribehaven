@@ -11,6 +11,7 @@ import { importFiles, startJoin } from "./gather.js";
 import { sinceCard } from "./talk.js";
 import { newsAfter } from "../content/whats-new.js";
 import { backup } from "../bring.js";
+import { C, outside, canPick, allowFolder, chooseFolder } from "../copies.js";
 import { whose } from "../people.js";
 import { soundPick } from "./write.js";
 import { bookFace, openCover } from "./cover.js";
@@ -61,15 +62,17 @@ export const projectBox = () => {
 /* a copy outside the app, now and then. Only for a space that has something to lose, and only when something changed since the last one */
 const DAY = 864e5, MUCH = 500;
 const safeCard = () => {
+  if (C.folder && C.why) return html`<div class="put-home">${icon("floppy-disk")}<div><strong>Your backups are paused</strong><p>${C.why === "ask" ? `Your browser wants your permission before Scribehaven can save in “${C.folder}” again.` : `Scribehaven couldn't save in “${C.folder}”.`}</p></div>${C.why === "ask" ? btn("Allow it", allowFolder, { k: "main", i: "check" }) : btn("Choose another folder", chooseFolder, { k: "main", i: "folder-open" })}</div>`;
+  if (outside() && !C.why) return "";
   const often = S.remind ?? 14, was = S.backed?.[sp.code] || 0, last = Math.max(was, S.laterCopy?.[sp.code] || 0), l = list(sp.projects); if (!often || Date.now() - last < often * DAY) return "";
   if (l.reduce((n, p) => n + words(p.id), 0) < MUCH || (was && !l.some((p) => (p.edited || p.order || 0) > was))) return "";
-  return html`<div class="put-home">${icon("floppy-disk")}<div><strong>Save a copy of “${info().name}”</strong><p>${was ? `Your last backup is from ${when(was)}.` : "You haven't made a backup yet."} Your stories live on your devices, so keep a copy somewhere else too.</p></div>${btn("Download a backup", async () => { await backup(); toast("It's in your downloads."); draw(); }, { k: "main", i: "download-simple" })}${ib("x", "Remind me later", () => { S.laterCopy = { ...S.laterCopy, [sp.code]: Date.now() }; save(); draw(); })}</div>`;
+  return html`<div class="put-home">${icon("floppy-disk")}<div><strong>Save a copy of “${info().name}”</strong><p>${was ? `Your last backup is from ${when(was)}.` : "You haven't made a backup yet."} Your stories live on your devices, so keep a copy somewhere else too.</p></div>${canPick ? btn("Save them automatically", chooseFolder, { i: "folder-open" }) : ""}${btn("Download a backup", async () => { await backup(); toast("It's in your downloads."); draw(); }, { k: "main", i: "download-simple" })}${ib("x", "Remind me later", () => { S.laterCopy = { ...S.laterCopy, [sp.code]: Date.now() }; save(); draw(); })}</div>`;
 };
 /* for somebody who is new here. It goes away by itself once all of it is done or the first pages are written */
 const firstSteps = () => {
   if (S.steps === "gone") return "";
   const p = get(sp.projects, ui.proj) || list(sp.projects)[0]; if (!p || Object.values(S.days).reduce((n, x) => n + (+x || 0), 0) >= MUCH) return "";
-  const l = [["Name your project", str(p.title) !== "Untitled project", () => { ui.edit = p.id; draw(); }], ["Write your first lines", list(sp.projects).some((x) => words(x.id) > 0), () => go("write")], ["Add a character", !!sp.cast.size, () => newChar()], ["Pick a theme you like", S.theme !== "Lilac", () => go("settings")], ["Invite someone to write with", S.spaces.some((s) => s.open), share]], n = l.filter((x) => x[1]).length;
+  const l = [["Name your project", str(p.title) !== "Untitled project", () => { ui.edit = p.id; draw(); }], ["Write your first lines", list(sp.projects).some((x) => words(x.id) > 0), () => go("write")], ["Add a character", !!sp.cast.size, () => newChar()], ["Pick a theme you like", S.theme !== "Lilac", () => go("settings", { set: "look" })], ["Invite someone to write with", S.spaces.some((s) => s.open), share]], n = l.filter((x) => x[1]).length;
   if (n === l.length) return "";
   return html`<section class="first"><div class="row"><h2>First steps</h2><small>${n} of ${l.length} done</small><span class="gap"></span>${ib("x", "Hide the first steps", () => { S.steps = "gone"; save(); draw(); })}</div><ul>${l.map(([t, ok, f]) => html`<li class=${ok ? "ok" : ""}><button type="button" class="line" ?disabled=${ok} @click=${f}><span class="tick-o">${ok ? icon("check") : ""}</span><span>${t}</span>${ok ? html`<span class="sr">Done</span>` : ""}</button></li>`)}</ul></section>`;
 };

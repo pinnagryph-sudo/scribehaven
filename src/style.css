@@ -516,3 +516,7 @@ html:has(.veil) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 .dlg a.b.quiet{text-decoration:none}
 .dock .go-on{flex:none;min-height:36px;padding:0 12px}
 @media(max-width:899px){.dock-wait{flex-wrap:wrap;row-gap:4px}.dock-wait .what{order:-1;flex:1 1 100%;padding-inline:6px}.dock-wait .what small{white-space:normal}.dock-wait .go-on{margin-inline-start:auto}}
+.settings>.seg{margin:-8px 0 8px}.settings>.seg+section,.settings>.seg+section+section:empty{border-top:0}.settings .wrong{color:#c0392b;font-weight:600}.day-copies{max-width:560px}
+.clashes{list-style:none;margin:0;padding:0;display:grid;gap:12px}.clashes ul{list-style:none;margin:0;padding:0}.clash{border:1px solid var(--line);border-radius:calc(12px*var(--r));padding:8px 6px 6px}.clash-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-inline-start:8px}
+@media(max-width:899px){.settings>.seg{margin:-6px 0 6px;padding:0;gap:3px;max-width:100%}.settings>.seg button{flex:1 1 auto;padding-inline:6px;font-size:14px;text-align:center;justify-content:center}}
+.check-h+.seg button{flex:1 1 auto;padding-inline:6px;font-size:14px;text-align:center;justify-content:center;white-space:nowrap}

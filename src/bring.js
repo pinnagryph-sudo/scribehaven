@@ -1,7 +1,7 @@
 /* Files into the app: stories to go on with, and whole spaces from a backup. */
 import * as Y from "yjs";
 import { unzipSync, strFromU8 } from "fflate";
-import { S, sp, info, add, addPage, put, list, pickProject, pickPage, save, toast, openSpace, ui, today } from "./store.js";
+import { S, sp, info, add, addPage, put, list, pickProject, pickPage, save, toast, openSpace, newSpace, ask, str, ui, today } from "./store.js";
 import { readText, pour } from "./editor.js";
 import { blobOf, keep, addFiles, download } from "./media.js";
 import { Net } from "./net.js";
@@ -102,10 +102,10 @@ export async function bring(files, where = "") {
 /* ---- a whole space in one file: everything written, all photos, all sounds ---- */
 /* these files began under an earlier name, and those still open */
 const MAGIC = "DUOLOGY1";
-export async function pack() {
+export async function pack(s = { code: sp.code, doc: sp.doc, name: info().name, open: info().open }) {
   const files = [], blobs = [];
-  for (const m of list(sp.media)) { const b = await blobOf(m.id); if (b) { files.push({ id: m.id, size: b.size, type: b.type }); blobs.push(b); } }
-  const u = Y.encodeStateAsUpdate(sp.doc), head = new TextEncoder().encode(JSON.stringify({ code: sp.code, name: info().name, open: info().open, doc: u.length, files }));
+  for (const m of list(s.doc.getMap("media"))) { const b = await blobOf(m.id); if (b) { files.push({ id: m.id, size: b.size, type: b.type }); blobs.push(b); } }
+  const u = Y.encodeStateAsUpdate(s.doc), head = new TextEncoder().encode(JSON.stringify({ code: s.code, name: s.name, open: s.open, doc: u.length, files }));
   const n = new Uint8Array(4); new DataView(n.buffer).setUint32(0, head.length);
   return new Blob([MAGIC, n, head, u, ...blobs]);
 }
@@ -114,13 +114,20 @@ async function unpack(f) {
   if ((await f.slice(0, 8).text()) !== MAGIC) throw Error("Not a backup");
   const n = new DataView(await f.slice(8, 12).arrayBuffer()).getUint32(0), h = JSON.parse(await f.slice(12, 12 + n).text());
   if (!Net.okCode(h.code)) throw Error("Not a backup");
-  if (!S.spaces.some((s) => s.code === h.code)) S.spaces.push({ code: h.code, name: String(h.name).slice(0, 80), open: false, at: Date.now() });
+  /* what was deleted since then stays deleted when a backup is added to its own space. As a separate space, everything is there again */
+  let apart = false; const day = /(\d{4}-\d\d-\d\d)[^/]*$/.exec(f.name)?.[1] || "backup";
+  if (S.spaces.some((s) => s.code === h.code)) {
+    const how = await new Promise((ok) => ask({ title: `Open the backup of “${str(h.name)}”`, line: "You already have this space on this device.", choose: [["apart", "Open it as a separate space, exactly as it was then"], ["into", "Add it to the space I have. Anything deleted since then stays deleted."]], ok: "Open it", done: ok, off: () => ok("") }));
+    if (!how) return; apart = how === "apart";
+  }
+  if (!apart && !S.spaces.some((s) => s.code === h.code)) S.spaces.push({ code: h.code, name: String(h.name).slice(0, 80), open: false, at: Date.now() });
   let at = 12 + n;
   const u = new Uint8Array(await f.slice(at, (at += h.doc)).arrayBuffer());
   for (const x of h.files) { const t = /^(image\/(png|jpeg|webp|gif)|audio\/[\w.+-]+)$/.test(x.type) ? x.type : "application/octet-stream"; await keep(x.id, f.slice(at, (at += x.size), t)); }
   /* a backup is merged with what is there, so nothing newer gets lost */
-  await openSpace(h.code);
-  Y.applyUpdate(sp.doc, u);
+  const name = apart ? `${str(h.name)} (${day})`.slice(0, 80) : str(h.name);
+  if (apart) await newSpace(name, false, "none"); else await openSpace(h.code);
+  Y.applyUpdate(sp.doc, u); if (apart) sp.meta.set("name", name);
   const p = list(sp.projects)[0]; if (p) pickProject(p.id);
-  toast(`${h.name} is restored.`);
+  toast(apart ? `“${name}” is open as a separate space. Only you can see it.` : `${name} is restored.`);
 }

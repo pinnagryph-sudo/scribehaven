@@ -1,3 +1,4 @@
+import { beginCopies } from "./copies.js";
 import { PLACES, GROUPED, inBar, notInBar, barBox } from "./views/bar.js";
 import { timeline, momentBox, openEvent } from "./views/timeline.js";
 import { layoutBox, openLayout, layLine } from "./views/layout.js";
@@ -86,7 +87,7 @@ const dock = () => {
 /* ---- dialogs ---- */
 const dialog = () => {
   const d = ui.dlg; if (!d) return "";
-  const shut = () => { ui.dlg = null; draw(); };
+  const shut = () => { ui.dlg = null; d.off?.(); draw(); };
   return html`<div class="veil top-most" @click=${(e) => e.target === e.currentTarget && shut()}><form class="dlg" role="dialog" aria-modal="true" aria-label=${d.title} @submit=${(e) => { e.preventDefault(); const f = e.target.elements, v = f.v?.value, c = f.c ? [...e.target.querySelectorAll("[name=c]")].find((x) => x.checked)?.value : undefined; ui.dlg = null; if (d.input === undefined && d.choose) d.done(c); else d.done(v ?? "", c); draw(); }}>
     <h2>${d.title}</h2>${d.line ? html`<p>${d.line}</p>` : ""}${d.choose ? html`<div class="choices">${d.choose.map(([v, n], i) => html`<label class="tick"><input type="radio" name="c" value=${v} ?checked=${!i} />${n}</label>`)}</div>` : ""}${d.input !== undefined ? html`<input name="v" class="first" aria-label=${d.title} placeholder=${d.ph || ""} .value=${d.input} maxlength="1000" autocomplete="off" />` : ""}
     <div class="row end"><button type="button" class="b quiet" @click=${shut}>Cancel</button><button class=${"b main" + (d.bad ? " bad" : "")}>${d.ok || "OK"}</button></div></form></div>`;
@@ -189,5 +190,5 @@ wear(S.theme); onOther(() => wear(S.theme));
 /* asks the browser not to clear the stories when space gets short. Firefox would put up a question, so there it stays a button in the settings */
 if (S.nick && !/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {});
 if (S.nick) begin().then(alive); else { paint(); alive(); }
-beginUpdates();
+beginUpdates(); beginCopies();
 if (import.meta.env.MODE !== "single" && "serviceWorker" in navigator && import.meta.env.PROD && isSecureContext) navigator.serviceWorker.register("./sw.js").catch(() => {});

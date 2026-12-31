@@ -12,8 +12,19 @@ const remember = (o) => { Object.assign(mem, o); try { fs.writeFileSync(note, JS
 const up = require("./update.cjs").updater(mem, remember);
 /* a new version that hasn't shown anything after half a minute doesn't work: the one before comes back */
 let slow = 0; const wait = () => { clearTimeout(slow); slow = setTimeout(() => { if (win && up.fail()) win.webContents.reloadIgnoringCache(); }, +process.env.HAVEN_WAIT || 30000); };
+const ours = (e) => e.sender === win?.webContents && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url.startsWith(HOME);
+/* backups go into one folder in Documents. The page only gives a file name, and only files that look like a dated backup are written or cleared away */
+const COPIES = path.join(process.env.HAVEN_DOCS || app.getPath("documents"), "Scribehaven Backups"), okCopy = (n) => typeof n === "string" && n.length < 130 && !/[\\/:*?"<>|\u0000-\u001f]/.test(n) && / \d{4}-\d\d-\d\d\.haven$/.test(n);
+ipcMain.handle("haven-keep", async (e, o) => {
+  if (!ours(e) || !okCopy(o?.name) || !(o.data instanceof Uint8Array) || !o.data.length) return { ok: false };
+  const to = path.join(COPIES, o.name), tmp = to + ".part", f = fs.promises;
+  try { await f.mkdir(COPIES, { recursive: true }); await f.writeFile(tmp, o.data); await f.rename(tmp, to); } catch { await f.rm(tmp, { force: true }).catch(() => {}); return { ok: false }; }
+  for (const n of Array.isArray(o.drop) ? o.drop : []) if (okCopy(n) && n !== o.name) await f.rm(path.join(COPIES, n), { force: true }).catch(() => {});
+  return { ok: true };
+});
 ipcMain.handle("haven", async (e, k) => {
-  if (e.sender !== win?.webContents || e.senderFrame !== win.webContents.mainFrame || !e.senderFrame.url.startsWith(HOME)) return null;
+  if (!ours(e)) return null;
+  if (k === "folder") { fs.mkdirSync(COPIES, { recursive: true }); await shell.openPath(COPIES); }
   if (k === "alive") { clearTimeout(slow); up.alive(); }
   if (k === "show") show();
   if (k === "hidden") return !win.isVisible() || win.isMinimized();
