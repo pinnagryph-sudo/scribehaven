@@ -48,9 +48,9 @@ export const bookcase = (l, add) => html`<ul class="case">${l.map((p) => { const
 export const pulledBox = (all, more) => {
   const p = ui.pulled && all.find((x) => key(x) === ui.pulled.k); if (!p) return "";
   const l = look(p), { h } = sizeOf(p), tall = small() ? Math.min(270, innerHeight * 0.38) : 344, z = tall / h, here = p.s.code === sp.code, full = here ? get(sp.projects, p.id) : null, about = str(full?.about).trim(), shut = () => putBack(p, key(p));
-  return html`<div class="veil pulled" @click=${(e) => { if (!e.target.closest(".tells,.tome")) shut(); }}><div class="taken" role="dialog" aria-modal="true" aria-label=${p.title || "Untitled"}>
+  return html`<div class="veil pulled" @click=${(e) => { if (!e.target.closest(".blurb,.tome")) shut(); }}><div class="taken" role="dialog" aria-modal="true" aria-label=${p.title || "Untitled"}>
     <div class="stand" style=${`height:${tall}px;width:${tall * 0.75}px`}><div class="tome" data-z=${z}>${back(p, l, z)}<button type="button" tabindex="-1" class=${"cover" + l.cls} style=${l.face} aria-label="Open the project" @click=${() => open(p)}>${l.titled ? html`<span>${p.title || "Untitled"}</span>` : ""}</button></div></div>
-    <div class="tells"><header><h2>${p.title || "Untitled"}</h2>${ib("x", "Put it back", shut)}</header>${p.author ? html`<p class="by">by ${p.author}</p>` : ""}
+    <div class="blurb"><header><h2>${p.title || "Untitled"}</h2>${ib("x", "Put it back", shut)}</header>${p.author ? html`<p class="by">by ${p.author}</p>` : ""}
       <p class="where">${icon(p.s.open ? "users-three" : "lock-simple")}${[p.s.name, p.genre].filter(Boolean).join(" · ")}</p>${about ? html`<p class="about">${about}</p>` : ""}
       <p>${plural(p.words, "word")} in ${plural(p.n, "section")}, last changed ${when(p.edited)}</p>${p.goal ? html`<div class="meter" role="img" aria-label=${`${num(p.words)} of ${num(p.goal)} words`}><i style=${`width:${Math.min(100, (p.words / p.goal) * 100)}%`}></i></div>` : ""}
       <div class="row">${btn(p.words ? "Continue writing" : "Start writing", () => open(p), { k: "main", i: "pencil-line" })}${here ? menu("pull" + p.id, "More about " + p.title, more(full).filter(Boolean).map(([n, f, bad]) => [n, () => { ui.pulled = null; f(); }, bad])) : ""}</div></div></div></div>`;
