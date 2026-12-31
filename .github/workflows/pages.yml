@@ -3,6 +3,11 @@ name: Website
 on:
   push:
     branches: [main]
+  # a new installer is ready a few minutes after the website, so the website comes once more and takes it along
+  workflow_run:
+    workflows: [Windows installer]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,9 +18,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # the time of the last change to the app itself. Publishing the same version again isn't an update
+      - run: echo "HAVEN_AT=$(git log -1 --format=%ct -- src public index.html pop.html package.json vite.config.js)000" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
