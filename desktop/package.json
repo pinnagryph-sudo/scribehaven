@@ -4,7 +4,7 @@
   "devDependencies": { "electron": "^45.8.2", "electron-builder": "^26.18.0" },
   "build": {
     "appId": "app.scribehaven.desktop", "productName": "Scribehaven", "directories": { "output": "out" }, "files": ["main.cjs", "update.cjs", "preload.cjs", "icon.png", "app/**/*"], "electronLanguages": ["en-US", "en-GB"],
-    "win": { "target": "nsis", "icon": "icon.ico", "signAndEditExecutable": true },
+    "win": { "target": "nsis", "icon": "icon.ico", "signAndEditExecutable": false },
     "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "deleteAppDataOnUninstall": false, "artifactName": "Scribehaven-Setup.exe" }
   }
 }

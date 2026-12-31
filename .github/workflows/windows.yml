@@ -1,0 +1,64 @@
+# Builds the Windows installer, tries it on a real Windows with Defender, and only then puts it in the release "windows". The website takes it from there.
+name: Windows installer
+on:
+  push:
+    branches: [main, claude/windows-installer]
+    paths: ["desktop/**", "tests/windows.ps1", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis
+      - run: npm ci
+      - run: npm ci
+        working-directory: desktop
+      - run: sh desktop/make.sh && ls -l desktop/out && sha256sum desktop/out/Scribehaven-*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: desktop/out/Scribehaven-Windows.zip
+          retention-days: 3
+  try:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: new
+      - run: ./tests/windows.ps1 new/Scribehaven-Windows.zip
+        shell: pwsh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: picture
+          path: picture.png
+          retention-days: 3
+  publish:
+    needs: try
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+      - run: |
+          gh release view windows >/dev/null 2>&1 || gh release create windows --title "Scribehaven for Windows" --notes "The installer for Windows. The app updates itself after that."
+          gh release upload windows Scribehaven-Windows.zip --clobber
