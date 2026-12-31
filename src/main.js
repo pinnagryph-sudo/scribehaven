@@ -35,6 +35,7 @@ import { phone, track, shutOne, perch } from "./phone.js";
 import { settle } from "./screen.js";
 import { jump } from "./jump.js";
 import { toneBox } from "./views/tone.js";
+import { keyBox } from "./views/watch.js";
 import { chosenMenu, addBox } from "./views/chosen.js";
 import { coverBox } from "./views/cover.js";
 import { openHunt } from "./views/hunt.js";
@@ -139,7 +140,7 @@ function paint() {
   document.body.className = [document.body.classList.contains("video") && "video", foc && "focus", showSide && "with-side", P.t && "with-dock"].filter(Boolean).join(" ");
   render(html`<div class="app">${top()}<nav class=${"rail" + (slim() ? " slim" : "")} aria-label="Main">${GROUPED.map(([n, l]) => html`<ul aria-label=${n || "More"}>${n ? html`<li class="rail-h" aria-hidden="true">${n}</li>` : ""}${l.map(nav)}${n ? "" : html`<li><button type="button" class="fold" title=${slim() ? "Show the names" : "Only show the icons"} @click=${() => { S.slim = !slim(); save(); draw(); }}>${icon(slim() ? "caret-line-right" : "caret-line-left")}<span>${slim() ? "Show the names" : "Icons only"}</span></button></li>`}</ul>`)}</nav><main id="main" class=${ui.view}>${view()}</main>${showSide ? side() : ""}${dock()}
     <nav class=${"tabs-bottom" + (inBar().includes("ties") ? " long" : "")} aria-label="Main"><ul>${inBar().map(nav)}<li><button type="button" aria-expanded=${String(!!ui.more)} aria-current=${inBar().includes(ui.view) ? nothing : "true"} @click=${() => { ui.more = !ui.more; draw(); }}>${icon("dots-three")}<span>More</span></button></li></ul>${ui.more ? html`<ul class="more-list">${GROUPED.map(([n, l]) => { const m = l.filter((k) => notInBar().includes(k)); return m.length ? html`${n ? html`<li class="more-h" aria-hidden="true">${n}</li>` : ""}${m.map(nav)}` : ""; })}<li class="own-bar"><button type="button" @click=${() => { ui.more = false; ui.bar = true; draw(); }}>${icon("sliders-horizontal")}<span>Change this bar</span></button></li></ul>` : ""}</nav></div>
-    ${reader()}${exporting()}${layoutBox()}${versionBox()}${photoPicker()}${projectBox()}${momentBox()}${cardBox()}${lineBox()}${outlineBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${binBox()}${swapBox()}${barBox()}${remarkBox()}${remarkTip()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}${ui.note && ui.act ? html`<button type="button" @click=${() => { const [, f] = ui.act; ui.note = ""; ui.act = null; f(); draw(); }}>${ui.act[0]}</button>` : ""}</div>`, root);
+    ${reader()}${exporting()}${layoutBox()}${versionBox()}${photoPicker()}${projectBox()}${momentBox()}${cardBox()}${lineBox()}${outlineBox()}${giveBox()}${loadBox()}${joinBox()}${invite()}${lightbox()}${search()}${addBox()}${coverBox()}${toneBox()}${keyBox()}${binBox()}${swapBox()}${barBox()}${remarkBox()}${remarkTip()}${dialog()}${bell()}${chosenMenu()}${fresh()}<div class="toast" role="status">${ui.note}${ui.note && ui.act ? html`<button type="button" @click=${() => { const [, f] = ui.act; ui.note = ""; ui.act = null; f(); draw(); }}>${ui.act[0]}</button>` : ""}</div>`, root);
   settle(); place(); perch();
   /* a dialog that just opened gets the focus, and gives it back */
   const d = [...root.querySelectorAll("[role=dialog]")].at(-1), k = d ? d.getAttribute("aria-label") : "";

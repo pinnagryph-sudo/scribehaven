@@ -17,11 +17,14 @@ export const places = () => Object.keys(PLACES).map((n) => ({ id: "p:" + n, kind
 export const addLink = (u, together) => {
   const id = ytId(u.trim());
   if (!id) return toast(/list=/.test(u) ? "That's a link to a whole playlist. Open one video in it and copy that link." : "That doesn't look like a YouTube link. Copy it from YouTube's Share button.");
-  const t = { kind: "yt", src: id, title: "YouTube video", mood: "" };
+  addVideo(id, "YouTube video", together);
+  return true;
+};
+export const addVideo = (src, title, together) => {
+  const t = { kind: "yt", src, title, mood: "" };
   if (together) add(sp.tracks, { ...t, by: S.nick });
   else { S.mine.push({ ...t, id: uid() }); save(); }
   draw();
-  return true;
 };
 export const addSounds = async (files, together) => {
   for (const f of files) {
